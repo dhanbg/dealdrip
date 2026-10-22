@@ -4,7 +4,12 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  createStudioEnvironment,
+  setupStudioLighting,
+  createContactShadowMesh,
+  calibrateModelMaterials,
+} from '@/utils/studio3d';
 import { useStore } from '@/context/StoreContext';
 
 interface KeyResolution {
@@ -136,13 +141,21 @@ function normalizedModel(gltf: any, size = 4.4) {
   const dimensions = box.getSize(new THREE.Vector3());
   content.position.sub(center);
 
+  const scale = size / Math.max(dimensions.x, dimensions.y, dimensions.z);
   const normalizer = new THREE.Group();
   normalizer.add(content);
-  normalizer.scale.setScalar(size / Math.max(dimensions.x, dimensions.y, dimensions.z));
+  normalizer.scale.setScalar(scale);
+
+  calibrateModelMaterials(content);
+
+  const bottomY = (-dimensions.y / 2) * scale;
+  const shadowMesh = createContactShadowMesh(dimensions.x * scale * 1.3, dimensions.z * scale * 1.4, 0.75);
+  shadowMesh.position.set(0, bottomY + 0.005, 0);
 
   const group = new THREE.Group();
+  group.add(shadowMesh);
   group.add(normalizer);
-  return { group, content, animations: gltf.animations };
+  return { group, normalizer, content, shadowMesh, animations: gltf.animations };
 }
 
 const QUICK_TEST_KEYS = [
@@ -163,6 +176,7 @@ export function KeyboardDemo3D() {
   const [keyFeedback, setKeyFeedback] = useState('Your keyboard is the controller.');
   const [modelReady, setModelReady] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const [shouldLoad, setShouldLoad] = useState(false);
 
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -238,15 +252,18 @@ export function KeyboardDemo3D() {
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+        }
       },
-      { rootMargin: '150px' }
+      { rootMargin: '250px' }
     );
     observer.observe(sectionRef.current);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    if (!shouldLoad || !canvasRef.current) return;
     const canvas = canvasRef.current;
     let active = true;
 
@@ -263,8 +280,8 @@ export function KeyboardDemo3D() {
         powerPreference: 'high-performance',
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.25;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.0;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
@@ -273,21 +290,12 @@ export function KeyboardDemo3D() {
       camera.lookAt(0, -0.05, 0);
       cameraRef.current = camera;
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const room = new RoomEnvironment();
-      const env = pmrem.fromScene(room, 0.04);
-      envTexture = env.texture;
+      // Studio HDRI environment reflection map
+      const envTexture = createStudioEnvironment(renderer);
       scene.environment = envTexture;
-      room.dispose();
-      pmrem.dispose();
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x2c3548, 0.88));
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
-      keyLight.position.set(3, 7, 5);
-      scene.add(keyLight);
-      const rimLight = new THREE.DirectionalLight(0x00f0ff, 1.2);
-      rimLight.position.set(-3, 4, -2);
-      scene.add(rimLight);
+      // Realistic 4-point studio lighting rig
+      setupStudioLighting(scene, false);
 
       const comboGroup = new THREE.Group();
       scene.add(comboGroup);
@@ -329,7 +337,8 @@ export function KeyboardDemo3D() {
 
           setModelReady(true);
         })
-        .catch(() => {
+        .catch((err) => {
+          console.error('Keyboard load error:', err);
           if (!active) return;
           setKeyFeedback('Explore the TF200 in the collection.');
         });
@@ -356,14 +365,13 @@ export function KeyboardDemo3D() {
         active = false;
         if (animId) cancelAnimationFrame(animId);
         resizeObserver.disconnect();
-        envTexture?.dispose();
         renderer?.dispose();
         draco.dispose();
       };
     } catch {
       setKeyFeedback('Explore the TF200 in the collection.');
     }
-  }, []);
+  }, [shouldLoad]);
 
   // Direct 3D keyboard tap handling
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -544,13 +552,7 @@ export function KeyboardDemo3D() {
         <div className="keyboard-stage">
           <span className="demo-index">OBJECT 03 / PLAY · TF200</span>
           <div className="keyboard-glow"></div>
-          <img
-            id="keyboard-poster"
-            src="/assets/previews/twolf-tf200-keyboard-solo.png"
-            alt="TWOLF TF200 keyboard with colorful illuminated keys"
-            loading="lazy"
-            style={{ display: modelReady ? 'none' : 'block' }}
-          />
+
           <canvas
             ref={canvasRef}
             id="keyboard-canvas"

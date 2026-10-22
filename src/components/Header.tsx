@@ -39,13 +39,23 @@ export function Header() {
     }
   };
 
+  // Close mobile nav on escape
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const isAdmin = (session?.user as any)?.role === 'admin';
 
   return (
     <>
       <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
         <Link className="wordmark" href="/" aria-label="Deal Drip home">
-          <img src="/assets/logo.png" alt="" className="brand-logo" width="30" height="30" />
+          <img src="/assets/logo.png" alt="" className="brand-logo" width="28" height="28" />
           <span>DEAL DRIP</span>
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
@@ -60,12 +70,11 @@ export function Header() {
           {isAdmin && (
             <Link
               href="/admin"
-              className="account-toggle"
-              style={{ color: '#22D3EE', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none', fontSize: '13px' }}
+              className="account-toggle account-admin"
               aria-label="Admin Dashboard"
             >
-              <Shield size={15} />
-              <span>Admin</span>
+              <Shield size={16} />
+              <span className="account-text">Admin</span>
             </Link>
           )}
 
@@ -73,84 +82,91 @@ export function Header() {
             <Link
               href="/account"
               className="account-toggle"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none', color: '#F8FAFC', fontSize: '13px' }}
               aria-label="My Account"
             >
-              <User size={15} />
-              <span>Account</span>
+              <User size={16} />
+              <span className="account-text">Account</span>
             </Link>
           ) : (
             <Link
               href="/login"
               className="account-toggle"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none', color: '#F8FAFC', fontSize: '13px' }}
               aria-label="Sign in"
             >
-              <User size={15} />
-              <span>Sign in</span>
+              <User size={16} />
+              <span className="account-text">Sign in</span>
             </Link>
           )}
 
           <button
             className="bag-toggle"
             onClick={openBag}
-            aria-label="Open shopping bag"
+            aria-label={`Open shopping bag, ${bagCount} items`}
           >
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M5 7.5h14l1 13H4l1-13Z" />
               <path d="M8 8V6a4 4 0 0 1 8 0v2" />
             </svg>
-            <span>Bag</span>
+            <span className="bag-label">Bag</span>
             <span className="bag-count">{bagCount}</span>
           </button>
           <button
-            className="menu-toggle icon-button"
-            aria-label="Open menu"
+            className={`menu-toggle icon-button ${mobileMenuOpen ? 'is-open' : ''}`}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
-            <span></span>
-            <span></span>
+            <span className="bar bar-1"></span>
+            <span className="bar bar-2"></span>
+            <span className="bar bar-3"></span>
           </button>
         </div>
       </header>
 
       {mobileMenuOpen && (
-        <nav className="mobile-nav" aria-label="Mobile navigation">
-          <button onClick={() => handleNavClick('All')}>Shop all</button>
-          <button onClick={() => handleNavClick('Audio')}>Audio</button>
-          <button onClick={() => handleNavClick('Gaming')}>Gaming</button>
-          <button onClick={() => handleNavClick('Everyday')}>Everyday</button>
-          {isAdmin && (
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{ color: '#22D3EE', textAlign: 'left', padding: '12px 0', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}
-            >
-              <Shield size={16} />
-              <span>Admin Dashboard</span>
-            </Link>
-          )}
-          {session?.user ? (
-            <Link
-              href="/account"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{ color: '#fff', textAlign: 'left', padding: '12px 0', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}
-            >
-              <User size={16} />
-              <span>My Account</span>
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              style={{ color: '#fff', textAlign: 'left', padding: '12px 0', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}
-            >
-              <User size={16} />
-              <span>Sign in / Register</span>
-            </Link>
-          )}
-        </nav>
+        <>
+          <div
+            className="mobile-nav-backdrop"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <nav className="mobile-nav" aria-label="Mobile navigation">
+            <button onClick={() => handleNavClick('All')}>Shop all</button>
+            <button onClick={() => handleNavClick('Audio')}>Audio</button>
+            <button onClick={() => handleNavClick('Gaming')}>Gaming</button>
+            <button onClick={() => handleNavClick('Everyday')}>Everyday</button>
+            <div className="mobile-nav-divider"></div>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mobile-nav-link admin-link"
+              >
+                <Shield size={18} />
+                <span>Admin Dashboard</span>
+              </Link>
+            )}
+            {session?.user ? (
+              <Link
+                href="/account"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mobile-nav-link"
+              >
+                <User size={18} />
+                <span>My Account</span>
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mobile-nav-link"
+              >
+                <User size={18} />
+                <span>Sign in / Register</span>
+              </Link>
+            )}
+          </nav>
+        </>
       )}
     </>
   );

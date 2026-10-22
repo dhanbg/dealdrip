@@ -4,7 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  createStudioEnvironment,
+  setupStudioLighting,
+  createContactShadowMesh,
+  calibrateModelMaterials,
+} from '@/utils/studio3d';
 import { useStore } from '@/context/StoreContext';
 import { catalog, formatMoney, getPreviewUrl, getModelUrl } from '@/data/catalog';
 import {
@@ -64,15 +69,6 @@ function normalizedModel(gltf: any, size = 3.3, productId?: string) {
       mats.forEach((m: any) => {
         if (!m) return;
 
-        // Gently deepen the speaker fabric so it has a rich heather grey tone matching the product photo
-        if (
-          m.name === 'Dark enlarged woven fabric' ||
-          (child.name && child.name.includes('92eb65'))
-        ) {
-          if (m.color) m.color.setRGB(0.50, 0.51, 0.53);
-          m.roughness = 0.88;
-          m.needsUpdate = true;
-        }
 
         // Prevent Z-fighting and flickering on printed decals (Focusrite Scarlett Solo models, etc.)
         if (m.name && m.name.startsWith('Print:')) {
@@ -150,17 +146,33 @@ function normalizedModel(gltf: any, size = 3.3, productId?: string) {
   const dimensions = box.getSize(new THREE.Vector3());
   content.position.sub(center);
 
+  const scale = size / Math.max(dimensions.x, dimensions.y, dimensions.z);
   const normalizer = new THREE.Group();
   normalizer.add(content);
-  normalizer.scale.setScalar(size / Math.max(dimensions.x, dimensions.y, dimensions.z));
+  normalizer.scale.setScalar(scale);
+
+  // Calibrate PBR materials
+  calibrateModelMaterials(content);
+
+  // Grounding contact shadow directly underneath the product base
+  const bottomY = (-dimensions.y / 2) * scale;
+  const shadowWidth = Math.max(dimensions.x * scale * 1.35, 1.4);
+  const shadowDepth = Math.max(dimensions.z * scale * 1.35, 1.4);
+  const shadowMesh = createContactShadowMesh(shadowWidth, shadowDepth, 0.82);
+  shadowMesh.position.set(0, bottomY + 0.005, 0);
+
+  const modelContainer = new THREE.Group();
+  modelContainer.add(normalizer);
 
   const group = new THREE.Group();
-  group.add(normalizer);
-  return { group, content, animations: gltf.animations };
+  group.add(shadowMesh);
+  group.add(modelContainer);
+
+  return { group, modelContainer, normalizer, shadowMesh, content, animations: gltf.animations };
 }
 
 function getProductInitialRotation(productId: string) {
-  if (productId === 'speaker') return { x: 0.36, y: -0.10 };
+  if (productId === 'speaker') return { x: 0.10, y: -0.06 };
   if (productId.startsWith('scarlett')) return { x: 0.08, y: 0.0 };
   if (productId === 'keyboard') return { x: 0.32, y: 0.0 };
   if (productId === 'bottle') return { x: 0.0, y: 0.0 };
@@ -269,30 +281,21 @@ export function ProductDialog() {
         powerPreference: 'high-performance',
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.24;
-      renderer.setClearColor(0x232734, 1);
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.setClearColor(0x1a1e28, 1);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
       camera.position.set(0, 0, 7.3);
       camera.lookAt(0, 0, 0);
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const room = new RoomEnvironment();
-      const env = pmrem.fromScene(room, 0.04);
-      envTexture = env.texture;
+      // Studio HDRI environment reflection map
+      const envTexture = createStudioEnvironment(renderer);
       scene.environment = envTexture;
-      room.dispose();
-      pmrem.dispose();
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x2c3548, 0.80));
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.25);
-      keyLight.position.set(4, 6, 7);
-      scene.add(keyLight);
-      const rimLight = new THREE.DirectionalLight(0x00f0ff, 1.2);
-      rimLight.position.set(-4, 3, -2);
-      scene.add(rimLight);
+      // Realistic 4-point studio lighting rig
+      setupStudioLighting(scene, false);
 
       let currentModel: any = null;
 
@@ -331,7 +334,12 @@ export function ProductDialog() {
             const initRot = getProductInitialRotation(quickviewProduct.id);
             comboGroup.rotation.set(initRot.x, initRot.y, 0);
             scene.add(comboGroup);
-            currentModel = { group: comboGroup, content: comboGroup, animations: [] };
+            currentModel = {
+              group: comboGroup,
+              modelContainer: comboGroup,
+              content: comboGroup,
+              animations: [],
+            };
             setModelReady(true);
             setModelStatus('');
           })
@@ -343,7 +351,8 @@ export function ProductDialog() {
         loadModelCached(quickviewProduct.file, draco)
           .then((gltf) => {
             if (!active) return;
-            currentModel = normalizedModel(gltf, 3.3, quickviewProduct.id);
+            const modelSize = quickviewProduct.id === 'speaker' ? 2.4 : 3.3;
+            currentModel = normalizedModel(gltf, modelSize, quickviewProduct.id);
             if (quickviewProduct.id === 'speaker') {
               applySpeakerVariant(
                 currentModel.group,
@@ -368,7 +377,14 @@ export function ProductDialog() {
             currentModelRef.current = currentModel;
             const initRot = getProductInitialRotation(quickviewProduct.id);
             rotationRef.current = { x: initRot.x, y: initRot.y };
-            currentModel.group.rotation.set(initRot.x, initRot.y, 0);
+            if (currentModel.modelContainer) {
+              currentModel.modelContainer.rotation.set(initRot.x, initRot.y, 0);
+            } else {
+              currentModel.group.rotation.set(initRot.x, initRot.y, 0);
+            }
+            if (currentModel.shadowMesh) {
+              currentModel.shadowMesh.rotation.set(-Math.PI / 2, 0, -initRot.y);
+            }
             scene.add(currentModel.group);
             setModelReady(true);
             setModelStatus('');
@@ -379,23 +395,49 @@ export function ProductDialog() {
           });
       }
 
-      // Pointer drag interaction
+      // Pointer drag interaction with vertical scroll preservation
       let down = false;
+      let startX = 0;
+      let startY = 0;
       let lastX = 0;
       let lastY = 0;
+      let isHorizontalDrag = false;
+      let isVerticalScroll = false;
 
       const onPointerDown = (e: PointerEvent) => {
         down = true;
+        startX = e.clientX;
+        startY = e.clientY;
         lastX = e.clientX;
         lastY = e.clientY;
-        try {
-          canvas.setPointerCapture(e.pointerId);
-        } catch {}
+        isHorizontalDrag = false;
+        isVerticalScroll = false;
+        if (e.pointerType !== 'touch') {
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch {}
+        }
       };
 
       const onPointerMove = (e: PointerEvent) => {
         if (!down) return;
-        e.preventDefault();
+        const totalDx = e.clientX - startX;
+        const totalDy = e.clientY - startY;
+
+        if (e.pointerType === 'touch') {
+          // If vertical gesture, release immediately so native modal scroll is 100% natural
+          if (!isHorizontalDrag && Math.abs(totalDy) > 6 && Math.abs(totalDy) >= Math.abs(totalDx)) {
+            isVerticalScroll = true;
+            down = false;
+            return;
+          }
+          if (!isVerticalScroll && Math.abs(totalDx) > 8 && Math.abs(totalDx) > Math.abs(totalDy)) {
+            isHorizontalDrag = true;
+          }
+          if (!isHorizontalDrag) return;
+          if (e.cancelable) e.preventDefault();
+        }
+
         const dx = e.clientX - lastX;
         const dy = e.clientY - lastY;
         rotationRef.current.y += dx * 0.008;
@@ -410,19 +452,13 @@ export function ProductDialog() {
 
       const onPointerUp = (e: PointerEvent) => {
         down = false;
+        isHorizontalDrag = false;
+        isVerticalScroll = false;
         try {
           if (canvas.hasPointerCapture(e.pointerId)) {
             canvas.releasePointerCapture(e.pointerId);
           }
         } catch {}
-      };
-
-      const onTouchStart = (e: TouchEvent) => {
-        if (e.cancelable) e.preventDefault();
-      };
-
-      const onTouchMove = (e: TouchEvent) => {
-        if (e.cancelable) e.preventDefault();
       };
 
       const onWheel = (e: WheelEvent) => {
@@ -444,8 +480,6 @@ export function ProductDialog() {
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerup', onPointerUp);
       canvas.addEventListener('pointercancel', onPointerUp);
-      canvas.addEventListener('touchstart', onTouchStart, { passive: false });
-      canvas.addEventListener('touchmove', onTouchMove, { passive: false });
       canvas.addEventListener('wheel', onWheel, { passive: false });
       canvas.addEventListener('keydown', onKeyDown);
 
@@ -453,11 +487,16 @@ export function ProductDialog() {
       const render = () => {
         if (!active) return;
         if (currentModel) {
-          currentModel.group.rotation.set(
-            rotationRef.current.x,
-            rotationRef.current.y,
-            0
-          );
+          const rx = rotationRef.current.x;
+          const ry = rotationRef.current.y;
+          if (currentModel.modelContainer) {
+            currentModel.modelContainer.rotation.set(rx, ry, 0);
+          } else {
+            currentModel.group.rotation.set(rx, ry, 0);
+          }
+          if (currentModel.shadowMesh) {
+            currentModel.shadowMesh.rotation.set(-Math.PI / 2, 0, -ry);
+          }
         }
         renderer?.render(scene, camera);
         animFrameRef.current = requestAnimationFrame(render);
@@ -472,11 +511,8 @@ export function ProductDialog() {
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
         canvas.removeEventListener('pointercancel', onPointerUp);
-        canvas.removeEventListener('touchstart', onTouchStart);
-        canvas.removeEventListener('touchmove', onTouchMove);
         canvas.removeEventListener('wheel', onWheel);
         canvas.removeEventListener('keydown', onKeyDown);
-        envTexture?.dispose();
         renderer?.dispose();
         draco.dispose();
       };
@@ -561,7 +597,7 @@ export function ProductDialog() {
             style={{ opacity: modelReady ? 1 : 0, transition: 'opacity 0.4s ease' }}
           />
           <div className="modal-drag-hint">
-            Drag to rotate <span>·</span> Every angle, yours.
+            Swipe or drag to rotate <span>·</span> Interactive 3D
           </div>
           {modelStatus && <div className="model-status">{modelStatus}</div>}
         </div>
@@ -775,13 +811,17 @@ export function ProductDialog() {
         <div className="modal-sticky-bar">
           <div className="sticky-bar-info">
             <span className="sticky-bar-name">{quickviewProduct.name}</span>
-            <span className="sticky-bar-price">{formatMoney(quickviewProduct.price)}</span>
+            <div className="sticky-bar-meta">
+              <span className="sticky-bar-price">{formatMoney(quickviewProduct.price * quantity)}</span>
+              {currentFinishName && <span className="sticky-bar-finish"> · {currentFinishName}</span>}
+              {quantity > 1 && <span className="sticky-bar-qty"> · Qty {quantity}</span>}
+            </div>
           </div>
           <button
             type="button"
             className={`button button-lime sticky-bar-btn ${justAdded ? 'is-added' : ''}`}
             onClick={handleAdd}
-            aria-label={`Add ${quickviewProduct.name} to bag`}
+            aria-label={justAdded ? 'Added to bag' : `Add ${quantity} to bag`}
           >
             {justAdded ? (
               <>

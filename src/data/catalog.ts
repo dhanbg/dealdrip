@@ -375,7 +375,7 @@ export const chapters: Chapter[] = [
     eyebrow: '01 / CURATED AUDIO & DESK GEAR',
     title: 'TECH BEYOND<br><span>THE SCREEN.</span>',
     description: 'Explore authentic audio gear, gaming accessories, and desk essentials with Cash on Delivery across Nepal.',
-    cta: 'Shop now →',
+    cta: 'Shop products →',
     category: 'AUDIO',
     kicker: 'PREMIUM SOUND & WIRELESS DOCK',
     accent: '34,211,238',

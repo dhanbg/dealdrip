@@ -42,6 +42,40 @@ const BOTTOM_PREFIXES = [
   'Solid front control mounting strip',
 ];
 
+let cachedSpeakerLedTexture: THREE.CanvasTexture | null = null;
+
+function getSpeakerLedGradientTexture(): THREE.CanvasTexture {
+  if (cachedSpeakerLedTexture) return cachedSpeakerLedTexture;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    // Vertical gradient matching og_product_images/speaker-black.png:
+    // Bottom (y=256, v=0 at fabric interface) -> Top (y=0, v=1 under top bezel)
+    const grad = ctx.createLinearGradient(0, 256, 0, 0);
+    grad.addColorStop(0.00, '#001d73'); // Deep royal blue shadow seam at fabric
+    grad.addColorStop(0.12, '#0047fa'); // Transition
+    grad.addColorStop(0.40, '#0a84ff'); // Lighter electric cobalt blue core
+    grad.addColorStop(0.65, '#006ef5'); // Luminous sapphire
+    grad.addColorStop(0.85, '#0033b8'); // Translucent blue
+    grad.addColorStop(1.00, '#040d28'); // Smoked acrylic upper edge
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 256);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedSpeakerLedTexture = tex;
+  return tex;
+}
+
 /**
  * Traverses speaker model scene, deepens the fabric tone, configures
  * dual-variant (Black / White) materials on the inner top charging surface,
@@ -54,58 +88,153 @@ export function setupSpeakerModel(content: THREE.Object3D) {
     const name = mesh.name || '';
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
 
-    // Gently deepen the speaker fabric so it has a rich heather grey tone matching product photo
+    // 1. Digital LED clock display (crisp pure white numerals glowing matching speaker-black.png)
+    if (name.includes('clear-front-led-clock') || mesh.name === 'clear-front-led-clock') {
+      mats.forEach((mat) => {
+        const m = mat as THREE.MeshStandardMaterial;
+        if (m) {
+          m.transparent = true;
+          m.opacity = 1.0;
+          m.color.setRGB(1.0, 1.0, 1.0);
+          m.emissive = new THREE.Color(0xffffff);
+          m.emissiveMap = m.map;
+          m.emissiveIntensity = 1.6;
+          m.roughness = 0.25;
+          m.depthWrite = false;
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -2.0;
+          m.polygonOffsetUnits = -2.0;
+          m.needsUpdate = true;
+        }
+      });
+      return;
+    }
+
+    // 2. Control button icons (pure white symbols matching speaker-black.png)
+    if (name.includes('clear-front-button-symbol') || mesh.name.includes('clear-front-button-symbol')) {
+      mats.forEach((mat) => {
+        const m = mat as THREE.MeshStandardMaterial;
+        if (m && m.map) {
+          m.transparent = true;
+          m.opacity = 1.0;
+          m.color.setRGB(1.0, 1.0, 1.0);
+          m.emissive = new THREE.Color(0xffffff);
+          m.emissiveMap = m.map;
+          m.emissiveIntensity = 0.90;
+          m.depthWrite = false;
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -2.0;
+          m.polygonOffsetUnits = -2.0;
+          m.needsUpdate = true;
+        }
+      });
+      return;
+    }
+
+    // 3. Acoustic heather grey tweed fabric (matching og_product_images/speaker-black.png hex #82807f to #999797)
     mats.forEach((mat) => {
       const m = mat as THREE.MeshStandardMaterial;
       if (
         m.name === 'Dark enlarged woven fabric' ||
         name.includes('92eb65')
       ) {
-        if (m.color) m.color.setRGB(0.50, 0.51, 0.53);
-        m.roughness = 0.88;
+        if (m.color) m.color.setRGB(1.35, 1.35, 1.38);
+        m.roughness = 0.78;
+        m.metalness = 0.0;
+        if (m.normalMap) m.normalScale.set(1.4, 1.4);
         m.needsUpdate = true;
 
         mesh.userData.isSpeakerFabric = true;
         mesh.userData.blackFabricMat = m.clone();
         const whiteFabricMat = m.clone();
-        whiteFabricMat.color.setRGB(0.68, 0.70, 0.73);
-        whiteFabricMat.roughness = 0.88;
+        whiteFabricMat.color.setRGB(1.45, 1.48, 1.50);
+        whiteFabricMat.roughness = 0.85;
         whiteFabricMat.needsUpdate = true;
         mesh.userData.whiteFabricMat = whiteFabricMat;
       }
     });
 
-    // 1. Top inset light guide: soft clean frosted bezel transition (scaled to keep border slim/short)
+    // 4. Top inset light guide: sleek dark acrylic rim
     if (name.startsWith('top-inset-light-guide')) {
       mesh.scale.set(1.045, 1.045, 1.0);
       mats.forEach((mat) => {
         const m = mat as THREE.MeshStandardMaterial;
         if (m) {
-          m.color.setRGB(0.86, 0.89, 0.92);
-          m.roughness = 0.28;
+          m.color.setRGB(0.08, 0.085, 0.095);
+          m.roughness = 0.18;
+          m.metalness = 0.18;
+          m.needsUpdate = true;
+        }
+      });
+      return;
+    }
+
+    // 5. Cobalt Royal Blue LED glow chamber (matching og_product_images/speaker-black.png)
+    if (name.includes('51381b')) {
+      const geo = mesh.geometry;
+      if (geo && geo.attributes.position && !geo.attributes.uv) {
+        const pos = geo.attributes.position;
+        const count = pos.count;
+        const uvs = new Float32Array(count * 2);
+        for (let i = 0; i < count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          uvs[i * 2] = (Math.atan2(z, x) / (Math.PI * 2)) + 0.5;
+          uvs[i * 2 + 1] = Math.min(1, Math.max(0, (y - 0.413) / (0.489 - 0.413)));
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      }
+
+      const gradTex = getSpeakerLedGradientTexture();
+      const ledMat = new THREE.MeshStandardMaterial({
+        map: gradTex,
+        emissiveMap: gradTex,
+        color: new THREE.Color(0x004de6),
+        emissive: new THREE.Color(0x006eff),
+        emissiveIntensity: 1.25,
+        roughness: 0.10, // Glass-smooth acrylic outer lens catching softbox highlight
+        metalness: 0.08,
+        envMapIntensity: 1.4,
+      });
+      mesh.material = ledMat;
+      ledMat.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('476999')) {
+      // Upper sapphire acrylic margin of LED band
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0x05163a),
+        emissive: new THREE.Color(0x020c22),
+        emissiveIntensity: 0.35,
+        roughness: 0.16,
+        metalness: 0.12,
+        envMapIntensity: 1.3,
+      });
+      mesh.material = rimMat;
+      rimMat.needsUpdate = true;
+      return;
+    }
+
+    // 6. Control panel button strip: Matte dark slate grey panel (#737272 / #363a42) matching og_product_images
+    if (
+      mats.some((m) => m?.name === 'Control panel black grey final') ||
+      name.includes('Control panel') ||
+      name.includes('7610cc')
+    ) {
+      mats.forEach((mat) => {
+        const m = mat as THREE.MeshStandardMaterial;
+        if (m && m.color) {
+          m.color.setRGB(0.42, 0.44, 0.48);
+          m.roughness = 0.72;
           m.metalness = 0.04;
           m.needsUpdate = true;
         }
       });
-      return;
     }
 
-    // RGB lighting band on housing: keep vibrant RGB cyan glow active in both variants
-    if (name.includes('476999') || name.includes('51381b')) {
-      mats.forEach((mat) => {
-        const m = mat as THREE.MeshStandardMaterial;
-        if (m) {
-          if (m.emissive) m.emissive.setRGB(0, 0.723, 0.847);
-          if (m.color) m.color.setRGB(0.216, 0.718, 0.753);
-          m.roughness = 0.36;
-          m.metalness = 0.0;
-          m.needsUpdate = true;
-        }
-      });
-      return;
-    }
-
-    // 2. Top border part: ensure rich sleek black in both variants
+    // 7. Top border part: sleek deep charcoal-black rim catching softbox specular highlight
     const isTopBorder =
       TOP_BORDER_PREFIXES.some((p) => name.startsWith(p)) ||
       TOP_BORDER_HASHES.some((h) => name.includes(h));
@@ -114,9 +243,10 @@ export function setupSpeakerModel(content: THREE.Object3D) {
       mats.forEach((mat) => {
         const m = mat as THREE.MeshStandardMaterial;
         if (m && m.color) {
-          m.color.setRGB(0.012, 0.014, 0.016);
-          m.roughness = 0.28;
-          m.metalness = 0.15;
+          m.color.setRGB(0.075, 0.075, 0.082); // Balanced deep charcoal-black rim
+          m.roughness = 0.20;
+          m.metalness = 0.20;
+          m.envMapIntensity = 1.4;
           m.needsUpdate = true;
         }
       });
@@ -166,7 +296,32 @@ export function setupSpeakerModel(content: THREE.Object3D) {
 
       // Cache a clone of original default (black) material
       const baseMat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-      mesh.userData.blackMat = baseMat.clone();
+      const blackMat = baseMat.clone();
+      if (isRing) {
+        blackMat.color.setRGB(0.12, 0.13, 0.145);
+        blackMat.roughness = 0.45;
+        blackMat.metalness = 0.08;
+      } else if (isBolt) {
+        blackMat.color.setRGB(0.12, 0.13, 0.145);
+        blackMat.roughness = 0.40;
+        blackMat.metalness = 0.12;
+      } else if (isDisc) {
+        blackMat.color.setRGB(0.075, 0.078, 0.085);
+        blackMat.roughness = 0.50;
+        blackMat.metalness = 0.05;
+      } else if (isPanel) {
+        // Balanced sleek matte charcoal-black charging surface pad
+        blackMat.color.setRGB(0.065, 0.065, 0.072);
+        blackMat.roughness = 0.52;
+        blackMat.metalness = 0.04;
+      } else if (isBottom) {
+        // Bottom base: sleek dark graphite housing
+        blackMat.color.setRGB(0.14, 0.15, 0.165);
+        blackMat.roughness = 0.60;
+        blackMat.metalness = 0.04;
+      }
+      mesh.userData.blackMat = blackMat;
+      mesh.material = blackMat;
 
       // Create and configure pristine white material
       const whiteMat = baseMat.clone();
@@ -289,29 +444,29 @@ export interface BottleVariantConfig {
 export const BOTTLE_VARIANT_CONFIGS: Record<BottleVariant, BottleVariantConfig> = {
   sage: {
     name: 'Sage green',
-    // Matcha / sage green (#a2baa0)
-    color: { r: 0.48, g: 0.68, b: 0.48 },
+    // Mint / matcha green matching og_product_images/folding-silicone-water-bottle.jpg (#a8cfa9)
+    color: { r: 0.66, g: 0.81, b: 0.66 },
     roughness: 0.85,
     metalness: 0.0,
   },
   pink: {
     name: 'Blush pink',
-    // Sweet soft pastel blush pink (#e8abae)
-    color: { r: 0.94, g: 0.52, b: 0.56 },
+    // Soft pastel coral pink matching og_product_images/folding-silicone-water-bottle.jpg (#ebb0b5)
+    color: { r: 0.92, g: 0.69, b: 0.71 },
     roughness: 0.85,
     metalness: 0.0,
   },
   aqua: {
     name: 'Aqua blue',
-    // Vivid sky / turquoise aqua blue (#46b8c9) - spreads cleanly across body, strap, and lid
-    color: { r: 0.16, g: 0.66, b: 0.86 },
+    // Turquoise sky aqua matching og_product_images/folding-silicone-water-bottle.jpg (#45c2d6)
+    color: { r: 0.27, g: 0.76, b: 0.84 },
     roughness: 0.82,
     metalness: 0.0,
   },
   grey: {
     name: 'Slate grey',
-    // Modern cool slate grey (#888c96) - spreads cleanly across body, strap, and lid
-    color: { r: 0.38, g: 0.40, b: 0.44 },
+    // Neutral silicone grey matching og_product_images/folding-silicone-water-bottle.jpg (#9ea3ab)
+    color: { r: 0.62, g: 0.64, b: 0.67 },
     roughness: 0.85,
     metalness: 0.0,
   },

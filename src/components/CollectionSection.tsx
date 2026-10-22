@@ -101,9 +101,9 @@ export function CollectionSection() {
                 />
                 <span className="card-interactive-tag" aria-hidden="true">
                   <Eye size={13} strokeWidth={2.2} />
-                  <span>3D View</span>
+                  <span>Tap to explore</span>
                 </span>
-                <span className="quickview-hint">Explore in 3D +</span>
+                <span className="quickview-hint">Tap to explore +</span>
               </button>
 
               <div className="product-info">
@@ -119,7 +119,7 @@ export function CollectionSection() {
                     </button>
                   </h3>
 
-                  {hasVariants && p.variants && (
+                  {hasVariants && p.variants ? (
                     <div className="product-card-variants" aria-label={`${p.variants.length} finishes available`}>
                       <span className="variant-dots-row">
                         {p.variants.slice(0, 5).map((v) => (
@@ -135,6 +135,17 @@ export function CollectionSection() {
                         )}
                       </span>
                       <span className="variant-count-text">{p.variants.length} finishes</span>
+                    </div>
+                  ) : (
+                    <div className="product-card-variants product-card-variants-single" aria-label={`Finish: ${p.finish}`}>
+                      <span className="variant-dots-row">
+                        <span
+                          className="variant-mini-dot"
+                          style={{ backgroundColor: p.color || '#22D3EE' }}
+                          title={p.finish}
+                        />
+                      </span>
+                      <span className="variant-count-text">{p.finish}</span>
                     </div>
                   )}
 

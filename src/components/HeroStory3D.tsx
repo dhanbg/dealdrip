@@ -4,7 +4,12 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  createStudioEnvironment,
+  setupStudioLighting,
+  createContactShadowMesh,
+  calibrateModelMaterials,
+} from '@/utils/studio3d';
 import { chapters, getProduct, getPreviewUrl, Product } from '@/data/catalog';
 import { useStore, CategoryFilter } from '@/context/StoreContext';
 import {
@@ -14,7 +19,7 @@ import {
   applyBottleVariant,
 } from '@/utils/modelVariants';
 
-function normalizedModel(gltf: any, size = 3.4, productId?: string) {
+function normalizedModel(gltf: any, size = 3.4, productId?: string, baseRx = 0) {
   const content = gltf.scene.clone(true);
 
   if (productId === 'speaker') {
@@ -30,15 +35,6 @@ function normalizedModel(gltf: any, size = 3.4, productId?: string) {
       mats.forEach((m: any) => {
         if (!m) return;
 
-        // Gently deepen the speaker fabric so it has a rich heather grey tone matching the product photo
-        if (
-          m.name === 'Dark enlarged woven fabric' ||
-          (child.name && child.name.includes('92eb65'))
-        ) {
-          if (m.color) m.color.setRGB(0.50, 0.51, 0.53);
-          m.roughness = 0.88;
-          m.needsUpdate = true;
-        }
 
         // Prevent Z-fighting and flickering on printed decals (Focusrite Scarlett Solo models, etc.)
         if (m.name && m.name.startsWith('Print:')) {
@@ -116,13 +112,33 @@ function normalizedModel(gltf: any, size = 3.4, productId?: string) {
   const dimensions = box.getSize(new THREE.Vector3());
   content.position.sub(center);
 
+  const scale = size / Math.max(dimensions.x, dimensions.y, dimensions.z);
   const normalizer = new THREE.Group();
   normalizer.add(content);
-  normalizer.scale.setScalar(size / Math.max(dimensions.x, dimensions.y, dimensions.z));
+  normalizer.scale.setScalar(scale);
+
+  // Calibrate materials for photorealistic reflections & highlights
+  calibrateModelMaterials(content);
+
+  // Accurate lowest contact point accounting for base pitch tilt
+  const rad = Math.abs(baseRx);
+  const halfH = (dimensions.y / 2) * scale;
+  const halfD = (dimensions.z / 2) * scale;
+  const lowestY = -halfH * Math.cos(rad) - halfD * Math.sin(rad);
+
+  const shadowWidth = Math.max(dimensions.x * scale * 1.45, 1.4);
+  const shadowDepth = Math.max(dimensions.z * scale * 1.35, 1.4);
+  const shadowMesh = createContactShadowMesh(shadowWidth, shadowDepth, 0.85);
+  shadowMesh.position.set(0, lowestY - 0.02, 0);
+
+  const modelContainer = new THREE.Group();
+  modelContainer.add(normalizer);
 
   const group = new THREE.Group();
-  group.add(normalizer);
-  return { group, content, animations: gltf.animations };
+  group.add(shadowMesh);
+  group.add(modelContainer);
+
+  return { group, modelContainer, normalizer, shadowMesh, content, animations: gltf.animations };
 }
 
 function getHeroDesktopSync(aspect: number) {
@@ -183,8 +199,8 @@ function getProductMobileCenterY(index: number) {
 function getProductBaseRotation(index: number, mobile: boolean) {
   switch (index) {
     case 0:
-      // Speaker & charging dock: sleek natural angle with short, refined black border
-      return { rx: mobile ? 0.16 : 0.24, ry: 0.0, rz: 0.0 };
+      // Speaker & charging dock: authentic eye-level studio angle matching og_product_images/speaker-black.png
+      return { rx: mobile ? 0.09 : 0.09, ry: 0.0, rz: 0.0 };
     case 1:
       // Scarlett Solo 3rd Gen: audio interface facing fully forward front, straight and level
       return { rx: 0.08, ry: 0.0, rz: 0.0 };
@@ -362,8 +378,8 @@ export function HeroStory3D() {
         preserveDrawingBuffer: true,
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.25;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.05;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
@@ -371,21 +387,12 @@ export function HeroStory3D() {
       camera.position.set(0, 0, 8.8);
       camera.lookAt(0, 0, 0);
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const room = new RoomEnvironment();
-      const env = pmrem.fromScene(room, 0.04);
-      envTexture = env.texture;
+      // Studio HDRI environment reflection map
+      const envTexture = createStudioEnvironment(renderer);
       scene.environment = envTexture;
-      room.dispose();
-      pmrem.dispose();
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x2c3548, 0.82));
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.25);
-      keyLight.position.set(4, 6, 7);
-      scene.add(keyLight);
-      const rimLight = new THREE.DirectionalLight(0x00f0ff, 1.15);
-      rimLight.position.set(-4, 3, -2);
-      scene.add(rimLight);
+      // Realistic 4-point studio lighting rig
+      setupStudioLighting(scene, true);
 
       let lastW = 0;
       let lastH = 0;
@@ -425,12 +432,13 @@ export function HeroStory3D() {
         .loadAsync(`/assets/models/${firstProduct.file}.glb?v=3`)
         .then((gltf) => {
           if (!active) return;
-          const model = normalizedModel(gltf, 3.4, 'speaker');
+          const mobile = window.innerWidth <= 800;
+          const initRot0 = getProductBaseRotation(0, mobile);
+          const model = normalizedModel(gltf, 3.4, 'speaker', initRot0.rx);
           applySpeakerVariant(model.group, 'black');
           heroModelsRef.current.set(0, model);
           scene.add(model.group);
 
-          const mobile = window.innerWidth <= 800;
           const sync = getHeroDesktopSync(camera.aspect);
           const centerX = mobile ? 0.0 : sync.centerX;
           const centerY = mobile ? getProductMobileCenterY(0) : getProductDesktopCenterY(0, sync.centerY);
@@ -438,8 +446,15 @@ export function HeroStory3D() {
           const size = baseSize * (mobile ? getModelMobileScale(0) : getModelDesktopScale(0));
           model.group.scale.setScalar(size);
           model.group.position.set(centerX, centerY, 0);
-          const initRot = getProductBaseRotation(0, mobile);
-          model.group.rotation.set(initRot.rx, initRot.ry, initRot.rz);
+          const initRot = initRot0;
+          if (model.modelContainer) {
+            model.modelContainer.rotation.set(initRot.rx, initRot.ry, initRot.rz);
+          } else {
+            model.group.rotation.set(initRot.rx, initRot.ry, initRot.rz);
+          }
+          if (model.shadowMesh) {
+            model.shadowMesh.rotation.set(-Math.PI / 2, 0, -initRot.ry);
+          }
           renderer?.render(scene, camera);
 
           clearTimeout(fallbackTimer);
@@ -448,10 +463,16 @@ export function HeroStory3D() {
           setIs3dReady(true);
           firstModelReadyTime = performance.now();
 
-          // Progressively load remaining 4 chapters
-          for (let i = 1; i < chapters.length; i++) {
-            const prod = getProduct(chapters[i].id)!;
-            if (chapters[i].id === 'keyboard') {
+          // Progressively load remaining chapters with staggered scheduling to avoid mobile bandwidth/CPU spikes
+          const loadChapterModel = (idx: number) => {
+            if (!active || heroModelsRef.current.has(idx)) return;
+            const prod = getProduct(chapters[idx].id);
+            if (!prod) return;
+
+            const isMob = window.innerWidth <= 800;
+            const chRot = getProductBaseRotation(idx, isMob);
+
+            if (chapters[idx].id === 'keyboard') {
               Promise.all([
                 loader.loadAsync(`/assets/models/${prod.file}.glb?v=2`),
                 loader.loadAsync('/assets/models/mouse-web.glb?v=2'),
@@ -460,23 +481,24 @@ export function HeroStory3D() {
                   if (!active) return;
                   const comboGroup = new THREE.Group();
 
-                  const kModel = normalizedModel(kGltf, 3.1);
+                  const kModel = normalizedModel(kGltf, 3.1, undefined, chRot.rx);
                   kModel.group.position.set(-0.58, 0, 0);
                   comboGroup.add(kModel.group);
 
-                  const mModel = normalizedModel(mGltf, 1.15);
+                  const mModel = normalizedModel(mGltf, 1.15, undefined, 0);
                   mModel.group.position.set(1.40, -0.04, 0.20);
                   mModel.group.rotation.set(0, 0, 0);
                   comboGroup.add(mModel.group);
 
                   comboGroup.visible = false;
-                  heroModelsRef.current.set(i, {
+                  heroModelsRef.current.set(idx, {
                     group: comboGroup,
+                    modelContainer: comboGroup,
                     content: comboGroup,
                     animations: kGltf.animations,
                   });
                   scene.add(comboGroup);
-                  setLoadedChapters((prev) => (prev.includes(i) ? prev : [...prev, i]));
+                  setLoadedChapters((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
                 })
                 .catch(() => {});
             } else {
@@ -484,14 +506,25 @@ export function HeroStory3D() {
                 .loadAsync(`/assets/models/${prod.file}.glb?v=2`)
                 .then((subGltf) => {
                   if (!active) return;
-                  const subModel = normalizedModel(subGltf, 3.4, prod.id);
+                  const subModel = normalizedModel(subGltf, 3.4, prod.id, chRot.rx);
                   subModel.group.visible = false;
-                  heroModelsRef.current.set(i, subModel);
+                  heroModelsRef.current.set(idx, subModel);
                   scene.add(subModel.group);
-                  setLoadedChapters((prev) => (prev.includes(i) ? prev : [...prev, i]));
+                  setLoadedChapters((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
                 })
                 .catch(() => {});
             }
+          };
+
+          const isMobile = window.innerWidth <= 800;
+          if (isMobile) {
+            setTimeout(() => loadChapterModel(1), 1000);
+            setTimeout(() => loadChapterModel(2), 2200);
+            setTimeout(() => loadChapterModel(3), 3500);
+          } else {
+            setTimeout(() => loadChapterModel(1), 300);
+            setTimeout(() => loadChapterModel(2), 700);
+            setTimeout(() => loadChapterModel(3), 1100);
           }
         })
         .catch(() => {
@@ -549,23 +582,33 @@ export function HeroStory3D() {
           const itemCenterY = mobile ? getProductMobileCenterY(i) : getProductDesktopCenterY(i, sync.centerY);
           m.group.scale.setScalar(size);
 
-          // Only products move horizontally across the screen
+          // Position firmly grounded on the desk surface
           m.group.position.set(
             centerX + Math.sin((d * Math.PI) / 2) * (mobile ? 3.1 : 5.0),
-            itemCenterY + (reduceMotion ? 0 : Math.sin(idleElapsed * 0.00075 + i) * 0.055 * idleRamp),
+            itemCenterY,
             0
           );
 
           const { rx: baseRx, ry: baseRy, rz: baseRz } = getProductBaseRotation(i, mobile);
 
-          m.group.rotation.set(
-            baseRx + heroRotationRef.current.x,
+          const targetRx = baseRx + heroRotationRef.current.x;
+          const targetRy =
             baseRy +
-              d * 0.75 +
-              heroRotationRef.current.y +
-              (reduceMotion ? 0 : Math.sin(idleElapsed * 0.0003 + i) * 0.035 * idleRamp),
-            baseRz
-          );
+            d * 0.75 +
+            heroRotationRef.current.y +
+            (reduceMotion ? 0 : Math.sin(idleElapsed * 0.0004 + i) * 0.028 * idleRamp);
+          const targetRz = baseRz;
+
+          if (m.modelContainer) {
+            m.modelContainer.rotation.set(targetRx, targetRy, targetRz);
+          } else {
+            m.group.rotation.set(targetRx, targetRy, targetRz);
+          }
+
+          if (m.shadowMesh) {
+            // Keep shadow locked flat to the tabletop plane, turning in yaw with the product
+            m.shadowMesh.rotation.set(-Math.PI / 2, 0, -targetRy);
+          }
         });
 
         renderer?.render(scene, camera);
@@ -578,7 +621,6 @@ export function HeroStory3D() {
         clearTimeout(fallbackTimer);
         if (animId) cancelAnimationFrame(animId);
         resizeObserver.disconnect();
-        envTexture?.dispose();
         renderer?.dispose();
         draco.dispose();
       };
@@ -717,29 +759,7 @@ export function HeroStory3D() {
           }}
         />
 
-        {/* Immediate high-quality static product fallback to prevent empty hero, layout shift, or WebGL absence */}
-        <div
-          className="hero-static-fallback"
-          style={{
-            opacity: is3dReady && !hero3dFailed ? 0 : 1,
-            pointerEvents: is3dReady && !hero3dFailed ? 'none' : 'auto',
-            transition: 'opacity 0.6s ease',
-          }}
-          aria-hidden={is3dReady && !hero3dFailed}
-        >
-          <img
-            src={getPreviewUrl(
-              currentProduct,
-              currentChapter.id === 'speaker' ? 'black' : undefined
-            )}
-            alt={currentProduct.name}
-            className="hero-fallback-image"
-            width="780"
-            height="620"
-            loading="eager"
-            fetchPriority="high"
-          />
-        </div>
+
 
         {!hero3dFailed && (
           <div
@@ -858,7 +878,7 @@ export function HeroStory3D() {
             <path d="M18 8a7 7 0 1 0 1 7M18 3v5h-5" />
           </svg>
           <span id="rotate-label">
-            {hero3dFailed ? 'Explore the collection' : 'Drag to explore'}
+            {hero3dFailed ? 'Explore the collection' : 'Swipe or drag to explore'}
           </span>
         </div>
 
