@@ -282,8 +282,8 @@ export function ProductDialog() {
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.05;
-      renderer.setClearColor(0x1a1e28, 1);
+      renderer.toneMappingExposure = 1.25;
+      renderer.setClearColor(0x121318, 1);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
@@ -395,47 +395,24 @@ export function ProductDialog() {
           });
       }
 
-      // Pointer drag interaction with vertical scroll preservation
+      // Dedicated 3D model rotation interaction (desktop and mobile touch)
       let down = false;
-      let startX = 0;
-      let startY = 0;
       let lastX = 0;
       let lastY = 0;
-      let isHorizontalDrag = false;
-      let isVerticalScroll = false;
 
       const onPointerDown = (e: PointerEvent) => {
         down = true;
-        startX = e.clientX;
-        startY = e.clientY;
         lastX = e.clientX;
         lastY = e.clientY;
-        isHorizontalDrag = false;
-        isVerticalScroll = false;
-        if (e.pointerType !== 'touch') {
-          try {
-            canvas.setPointerCapture(e.pointerId);
-          } catch {}
-        }
+        try {
+          canvas.setPointerCapture(e.pointerId);
+        } catch {}
       };
 
       const onPointerMove = (e: PointerEvent) => {
         if (!down) return;
-        const totalDx = e.clientX - startX;
-        const totalDy = e.clientY - startY;
-
-        if (e.pointerType === 'touch') {
-          // If vertical gesture, release immediately so native modal scroll is 100% natural
-          if (!isHorizontalDrag && Math.abs(totalDy) > 6 && Math.abs(totalDy) >= Math.abs(totalDx)) {
-            isVerticalScroll = true;
-            down = false;
-            return;
-          }
-          if (!isVerticalScroll && Math.abs(totalDx) > 8 && Math.abs(totalDx) > Math.abs(totalDy)) {
-            isHorizontalDrag = true;
-          }
-          if (!isHorizontalDrag) return;
-          if (e.cancelable) e.preventDefault();
+        if (e.cancelable) {
+          e.preventDefault();
         }
 
         const dx = e.clientX - lastX;
@@ -452,13 +429,19 @@ export function ProductDialog() {
 
       const onPointerUp = (e: PointerEvent) => {
         down = false;
-        isHorizontalDrag = false;
-        isVerticalScroll = false;
         try {
           if (canvas.hasPointerCapture(e.pointerId)) {
             canvas.releasePointerCapture(e.pointerId);
           }
         } catch {}
+      };
+
+      // Native touch event cancellation on the 3D canvas so the modal div never scrolls or moves
+      const onTouchStart = (e: TouchEvent) => {
+        if (e.cancelable) e.preventDefault();
+      };
+      const onTouchMove = (e: TouchEvent) => {
+        if (e.cancelable) e.preventDefault();
       };
 
       const onWheel = (e: WheelEvent) => {
@@ -480,6 +463,8 @@ export function ProductDialog() {
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerup', onPointerUp);
       canvas.addEventListener('pointercancel', onPointerUp);
+      canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+      canvas.addEventListener('touchmove', onTouchMove, { passive: false });
       canvas.addEventListener('wheel', onWheel, { passive: false });
       canvas.addEventListener('keydown', onKeyDown);
 
@@ -511,6 +496,8 @@ export function ProductDialog() {
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
         canvas.removeEventListener('pointercancel', onPointerUp);
+        canvas.removeEventListener('touchstart', onTouchStart);
+        canvas.removeEventListener('touchmove', onTouchMove);
         canvas.removeEventListener('wheel', onWheel);
         canvas.removeEventListener('keydown', onKeyDown);
         renderer?.dispose();

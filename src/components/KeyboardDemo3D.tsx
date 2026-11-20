@@ -281,7 +281,7 @@ export function KeyboardDemo3D() {
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.0;
+      renderer.toneMappingExposure = 1.25;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();

@@ -98,30 +98,30 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
 
   const studioScene = new THREE.Scene();
 
-  // Dark studio enclosure (provides negative fill from bottom and dark surroundings)
+  // Balanced studio room enclosure (provides neutral ambient fill and prevents pitch-black reflections)
   const roomGeo = new THREE.BoxGeometry(40, 40, 40);
   const roomMat = new THREE.MeshBasicMaterial({
-    color: 0x08090d,
+    color: 0x303542,
     side: THREE.BackSide,
   });
   const roomMesh = new THREE.Mesh(roomGeo, roomMat);
   studioScene.add(roomMesh);
 
-  // 1. Main Overhead Softbox (Clean neutral white key diffuser)
-  const keySoftboxGeo = new THREE.PlaneGeometry(16, 12);
+  // 1. Main Overhead Softbox (Large neutral key diffuser)
+  const keySoftboxGeo = new THREE.PlaneGeometry(24, 16);
   const keySoftboxMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     side: THREE.DoubleSide,
   });
   const keySoftbox = new THREE.Mesh(keySoftboxGeo, keySoftboxMat);
-  keySoftbox.position.set(1, 10, 3);
+  keySoftbox.position.set(2, 12, 4);
   keySoftbox.rotation.set(Math.PI / 2.3, 0, -0.1);
   studioScene.add(keySoftbox);
 
-  // 2. Left Side Studio Strip (Neutral white fill reflector to reveal true color without tint)
-  const leftStripGeo = new THREE.PlaneGeometry(4.5, 18);
+  // 2. Left Side Studio Strip (Neutral white fill reflector)
+  const leftStripGeo = new THREE.PlaneGeometry(6, 20);
   const leftStripMat = new THREE.MeshBasicMaterial({
-    color: 0xf5f7fb,
+    color: 0xf8fafd,
     side: THREE.DoubleSide,
   });
   const leftStrip = new THREE.Mesh(leftStripGeo, leftStripMat);
@@ -130,9 +130,9 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   studioScene.add(leftStrip);
 
   // 3. Right Rim Softbox Strip (Neutral white specular kicker for crisp edge contour)
-  const rightStripGeo = new THREE.PlaneGeometry(4, 18);
+  const rightStripGeo = new THREE.PlaneGeometry(6, 20);
   const rightStripMat = new THREE.MeshBasicMaterial({
-    color: 0xedf1f7,
+    color: 0xf4f7fb,
     side: THREE.DoubleSide,
   });
   const rightStrip = new THREE.Mesh(rightStripGeo, rightStripMat);
@@ -140,14 +140,14 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
   rightStrip.rotation.set(0, -Math.PI / 2.8, 0);
   studioScene.add(rightStrip);
 
-  // 4. Front Fill Reflector (Soft neutral bounce card to keep front controls & logos crisp and readable)
-  const frontFillGeo = new THREE.PlaneGeometry(16, 7);
+  // 4. Front Fill Reflector (Bright neutral bounce card to reveal front dials, logos, keys)
+  const frontFillGeo = new THREE.PlaneGeometry(20, 10);
   const frontFillMat = new THREE.MeshBasicMaterial({
-    color: 0x2e3340,
+    color: 0xdde2ea,
     side: THREE.DoubleSide,
   });
   const frontFill = new THREE.Mesh(frontFillGeo, frontFillMat);
-  frontFill.position.set(0, 2, 12);
+  frontFill.position.set(2, 2, 12);
   frontFill.rotation.set(Math.PI, 0, 0);
   studioScene.add(frontFill);
 
@@ -176,31 +176,42 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
  * Eliminates artificial colored light pollution so all materials display their true real-world colors.
  */
 export function setupStudioLighting(scene: THREE.Scene, isHero = true) {
-  // 1. Clean ambient fill with dark ground for dimensional contrast
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x181a22, isHero ? 0.48 : 0.52);
+  // 1. Clean ambient fill with neutral dark ground for dimensional contrast
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x222632, isHero ? 0.75 : 0.70);
   scene.add(hemi);
 
   // 2. Key Light (High-CRI pure neutral daylight white at 45° angle)
-  const keyLight = new THREE.DirectionalLight(0xffffff, isHero ? 1.55 : 1.65);
-  keyLight.position.set(3.5, 5.5, 6.0);
+  const keyLight = new THREE.DirectionalLight(0xffffff, isHero ? 2.2 : 2.0);
+  keyLight.position.set(3.5, 6.0, 5.5);
   scene.add(keyLight);
 
-  // 3. Fill Light (Pure neutral soft fill - reveals clean front details)
-  const fillLight = new THREE.DirectionalLight(0xf8f9fb, isHero ? 0.65 : 0.70);
-  fillLight.position.set(-3.8, 1.8, 4.0);
+  // 3. Front Product Key / Fill Light:
+  // Products sit on the right side in hero view (X ~ +1.8 to +2.2). Illuminates front dials & details with balanced softness.
+  const frontProductLight = new THREE.DirectionalLight(0xffffff, isHero ? 1.25 : 1.1);
+  frontProductLight.position.set(2.0, 1.8, 6.5);
+  scene.add(frontProductLight);
+
+  // 4. Left Cross-Fill Light (Soft fill from opposite angle)
+  const fillLight = new THREE.DirectionalLight(0xf0f4f9, isHero ? 0.85 : 0.75);
+  fillLight.position.set(-3.2, 2.2, 4.0);
   scene.add(fillLight);
 
-  // 4. Rim / Kicker Light (Clean neutral specular edge separation)
-  const rimLight = new THREE.DirectionalLight(0xf0f3f6, isHero ? 0.65 : 0.70);
-  rimLight.position.set(-4.0, 3.8, -3.5);
+  // 5. Rim / Specular Kicker Light (Clean edge separation)
+  const rimLight = new THREE.DirectionalLight(0xffffff, isHero ? 1.4 : 1.15);
+  rimLight.position.set(-3.8, 4.2, -3.0);
   scene.add(rimLight);
 
-  // 5. Soft Top Light (Balanced fill for top bevels and charging surface texture)
-  const topLight = new THREE.DirectionalLight(0xffffff, isHero ? 0.26 : 0.30);
-  topLight.position.set(0.5, 6.0, 0.5);
+  // 6. Right Edge Kicker Light (Crisp right silhouette against background)
+  const rightRim = new THREE.DirectionalLight(0xffffff, isHero ? 1.1 : 0.9);
+  rightRim.position.set(5.5, 3.5, -2.0);
+  scene.add(rightRim);
+
+  // 7. Top Soft Light (Balanced top fill for dials, keycaps, and bottle cap)
+  const topLight = new THREE.DirectionalLight(0xffffff, isHero ? 0.65 : 0.5);
+  topLight.position.set(1.5, 7.0, 1.0);
   scene.add(topLight);
 
-  return { hemi, keyLight, fillLight, rimLight, topLight };
+  return { hemi, keyLight, frontProductLight, fillLight, rimLight, rightRim, topLight };
 }
 
 /**
@@ -216,8 +227,64 @@ export function calibrateModelMaterials(root: THREE.Object3D) {
       const m = mat as THREE.MeshStandardMaterial;
       if (!m) return;
 
-      // Balanced environment reflection so materials don't wash out or distort base colors
-      m.envMapIntensity = 0.85;
+      const name = m.name || '';
+
+      // 1. Focusrite Scarlett Red Anodized Aluminium casing
+      if (
+        name.includes('Scarlett red anodized aluminium') ||
+        name.includes('Red polished cut edge')
+      ) {
+        if (m.color) m.color.setRGB(0.72, 0.04, 0.07);
+        m.metalness = 0.85;
+        m.roughness = 0.28;
+        m.envMapIntensity = 1.6;
+      }
+
+      // 2. Focusrite Scarlett Glossy Graphite front & rear panels
+      else if (
+        name.includes('Graphite front and rear panels') ||
+        name.includes('Deep black rear faceplate')
+      ) {
+        if (m.color) m.color.setRGB(0.038, 0.042, 0.048);
+        m.roughness = 0.22;
+        m.metalness = 0.08;
+        m.envMapIntensity = 1.5;
+      }
+
+      // 3. Machined Gain Knobs and Volume Dials
+      else if (
+        name.includes('gain knob') ||
+        name.includes('monitor knob') ||
+        name.includes('round switch') ||
+        name.includes('socket rims')
+      ) {
+        m.metalness = 0.88;
+        m.roughness = 0.22;
+        m.envMapIntensity = 2.2;
+      }
+
+      // 4. Keyboard Keycap Sidewalls & Polymer Chassis
+      else if (
+        name.includes('Charcoal_keycap') ||
+        name.includes('Textured_dark_polymer') ||
+        name.includes('Chassis_lower_edge')
+      ) {
+        if (m.color) m.color.setRGB(0.045, 0.048, 0.055);
+        m.roughness = 0.68;
+        m.metalness = 0.02;
+        m.envMapIntensity = 1.0;
+      }
+
+      // 5. Bottle silicone material
+      else if (mesh.userData.isBottleMesh || name.includes('silicone') || name.includes('tripo')) {
+        m.envMapIntensity = 1.25;
+        m.roughness = 0.72;
+      }
+
+      // 6. General PBR balance
+      else {
+        m.envMapIntensity = 1.35;
+      }
 
       // Ensure color maps have proper sRGB color space
       if (m.map) {

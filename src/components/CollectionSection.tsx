@@ -141,7 +141,7 @@ export function CollectionSection() {
                       <span className="variant-dots-row">
                         <span
                           className="variant-mini-dot"
-                          style={{ backgroundColor: p.color || '#22D3EE' }}
+                          style={{ backgroundColor: p.color || '#EDEDF0' }}
                           title={p.finish}
                         />
                       </span>

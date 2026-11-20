@@ -379,7 +379,7 @@ export function HeroStory3D() {
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
       renderer.toneMapping = THREE.NeutralToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.20;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
@@ -650,23 +650,30 @@ export function HeroStory3D() {
       const totalDx = ev.clientX - startX;
       const totalDy = ev.clientY - startY;
 
-        if (isTouch) {
+      if (isTouch) {
         // On touch / mobile:
-        // If the gesture is vertical scroll, release immediately so native scroll is 100% stable
-        if (!isHorizontalDrag && Math.abs(totalDy) > 4 && Math.abs(totalDy) >= Math.abs(totalDx)) {
-          down = false;
-          el.removeEventListener('pointermove', onPointerMove);
-          el.removeEventListener('pointerup', onPointerUp);
-          el.removeEventListener('pointercancel', onPointerUp);
-          return;
+        // Distinguish between intentional horizontal rotation and vertical page scroll
+        if (!isHorizontalDrag) {
+          if (Math.abs(totalDx) >= 8 && Math.abs(totalDx) > Math.abs(totalDy)) {
+            isHorizontalDrag = true;
+            try {
+              el.setPointerCapture(ev.pointerId);
+            } catch {}
+          } else if (Math.abs(totalDy) > 10 && Math.abs(totalDy) > Math.abs(totalDx) * 1.25) {
+            // It's a vertical scroll gesture: release to native page scroll
+            down = false;
+            el.removeEventListener('pointermove', onPointerMove);
+            el.removeEventListener('pointerup', onPointerUp);
+            el.removeEventListener('pointercancel', onPointerUp);
+            return;
+          }
         }
-        if (Math.abs(totalDx) > 8 && Math.abs(totalDx) > Math.abs(totalDy)) {
-          isHorizontalDrag = true;
-        }
+
         if (!isHorizontalDrag) return;
+        if (ev.cancelable) ev.preventDefault();
 
         const dx = ev.clientX - lastX;
-        heroRotationRef.current.y += dx * 0.006;
+        heroRotationRef.current.y += dx * 0.007;
         lastX = ev.clientX;
         lastY = ev.clientY;
         return;
@@ -685,8 +692,13 @@ export function HeroStory3D() {
       lastY = ev.clientY;
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (ev: PointerEvent) => {
       down = false;
+      try {
+        if (el.hasPointerCapture(ev.pointerId)) {
+          el.releasePointerCapture(ev.pointerId);
+        }
+      } catch {}
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', onPointerUp);
       el.removeEventListener('pointercancel', onPointerUp);
@@ -729,10 +741,10 @@ export function HeroStory3D() {
           <picture>
             <source
               media="(max-width: 800px)"
-              srcSet="/assets/dealdrip-hero-mobile-600x900.webp"
+              srcSet="/assets/stealth-hero-mobile.jpg"
             />
             <img
-              src="/assets/dealdrip-hero-desktop-1600x900.webp"
+              src="/assets/stealth-hero-desktop.jpg"
               alt=""
               className="hero-bg-image"
               loading="eager"

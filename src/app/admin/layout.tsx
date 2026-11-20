@@ -96,15 +96,15 @@ export default async function AdminLayout({
     <div style={{
       display: 'flex',
       minHeight: '100vh',
-      background: '#1b1e28',
+      background: '#08090C',
       color: '#f1f5f9',
       fontFamily: 'var(--font-sans, system-ui)',
     }}>
       {/* Sidebar */}
       <aside style={{
         width: '260px',
-        background: '#222634',
-        borderRight: '1px solid #2d3345',
+        background: '#121318',
+        borderRight: '1px solid #23252E',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -118,7 +118,7 @@ export default async function AdminLayout({
               <img src="/assets/logo.png" alt="" width={28} height={28} />
               <div>
                 <div style={{ fontWeight: 800, fontSize: '0.95rem', letterSpacing: '0.05em' }}>DEAL DRIP</div>
-                <div style={{ fontSize: '0.7rem', color: '#dfff4f', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '0.7rem', color: '#EDEDF0', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                   Admin Portal
                 </div>
               </div>
@@ -142,7 +142,7 @@ export default async function AdminLayout({
                 background: 'rgba(255, 255, 255, 0.04)',
               }}
             >
-              <LayoutDashboard size={18} style={{ color: '#dfff4f' }} />
+              <LayoutDashboard size={18} style={{ color: '#EDEDF0' }} />
               <span>Overview</span>
             </Link>
 

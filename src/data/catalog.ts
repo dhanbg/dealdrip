@@ -378,7 +378,7 @@ export const chapters: Chapter[] = [
     cta: 'Shop products →',
     category: 'AUDIO',
     kicker: 'PREMIUM SOUND & WIRELESS DOCK',
-    accent: '34,211,238',
+    accent: '237,237,240',
   },
   {
     id: 'scarlett3',
@@ -388,7 +388,7 @@ export const chapters: Chapter[] = [
     cta: 'Shop audio →',
     category: 'AUDIO',
     kicker: 'HIGH FIDELITY LISTENING',
-    accent: '34,211,238',
+    accent: '237,237,240',
   },
   {
     id: 'keyboard',
@@ -398,7 +398,7 @@ export const chapters: Chapter[] = [
     cta: 'Shop gaming →',
     category: 'GAMING',
     kicker: 'GAMING & WORKFLOW ESSENTIALS',
-    accent: '34,211,238',
+    accent: '237,237,240',
   },
   {
     id: 'bottle',
@@ -408,7 +408,7 @@ export const chapters: Chapter[] = [
     cta: 'Shop essentials →',
     category: 'EVERYDAY',
     kicker: 'EVERYDAY ACCESSORIES',
-    accent: '34,211,238',
+    accent: '237,237,240',
   },
 ];
 
