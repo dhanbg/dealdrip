@@ -27,6 +27,22 @@ if (typeof window !== 'undefined') {
   useGLTF.setDecoderPath('/assets/draco/');
 }
 
+const MOUSE_MODEL_URL = '/assets/models/mouse-web.glb';
+
+function CompanionMouse({ size }: { size: number }) {
+  const gltf = useGLTF(MOUSE_MODEL_URL);
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf.scene]);
+  const mouseScale = size * 0.125;
+  return (
+    <group
+      position={[size * 0.56, -size * 0.03, size * 0.08]}
+      scale={mouseScale}
+    >
+      <primitive object={scene} />
+    </group>
+  );
+}
+
 export function usePrepared(product: Product) {
   const gltf = useGLTF(product.model);
   const prepared = useMemo(
@@ -51,11 +67,14 @@ export function ModelPrimitive({
     [product, size],
   );
   return (
-    <group scale={scale}>
-      <primitive
-        object={prepared.root}
-        position={[-center.x, -center.y, -center.z]}
-      />
+    <group>
+      <group scale={scale}>
+        <primitive
+          object={prepared.root}
+          position={[-center.x, -center.y, -center.z]}
+        />
+      </group>
+      {product.dbId === 'keyboard' && <CompanionMouse size={size} />}
     </group>
   );
 }
@@ -284,6 +303,9 @@ export function DropActor({
 
 export function preloadModel(product: Product) {
   useGLTF.preload(product.model);
+  if (product.dbId === 'keyboard') {
+    useGLTF.preload(MOUSE_MODEL_URL);
+  }
 }
 
 export type Actor = {

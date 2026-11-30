@@ -52,10 +52,10 @@ export function KeyboardScene({ progress, modeRef, handleRef, onTap }: Props) {
   const viewport = useThree((s) => s.viewport);
   const pointer = useThree((s) => s.pointer);
   const portrait = viewport.aspect < 0.95;
-  // The board spans ~87% of its bounding-sphere diameter.
+  // The keyboard + companion mouse combo spans ~1.12 * size horizontally; center & fit on desktop.
   const size = portrait
     ? (viewport.width * 2.05) / 0.87
-    : Math.min((viewport.width * 0.74) / 0.87, viewport.height * 1.45);
+    : Math.min((viewport.width * 0.62) / 0.87, viewport.height * 1.28);
 
   const mixer = useMemo(() => new AnimationMixer(prepared.root), [prepared]);
   const clips = useMemo(
@@ -181,7 +181,11 @@ export function KeyboardScene({ progress, modeRef, handleRef, onTap }: Props) {
         color="#4de1ff"
         distance={5}
       />
-      <group ref={group} position-y={portrait ? viewport.height * 0.07 : -0.05}>
+      <group
+        ref={group}
+        position-x={portrait ? 0 : -size * 0.12}
+        position-y={portrait ? viewport.height * 0.07 : -0.05}
+      >
         <group ref={tilt}>
           <group onClick={onClick}>
             <ModelPrimitive product={product} prepared={prepared} size={size} />

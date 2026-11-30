@@ -13,24 +13,12 @@ export const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
-      <svg
-        viewBox="0 0 24 24"
-        className="size-[1.05em] -translate-y-[0.04em]"
-        aria-hidden
-      >
-        <path
-          d="M12 1.8c0 0-7.2 8.6-7.2 13.3a7.2 7.2 0 0 0 14.4 0C19.2 10.4 12 1.8 12 1.8Z"
-          fill="currentColor"
-        />
-        <path
-          d="M9.2 15.4a3 3 0 0 0 2.6 2.9"
-          stroke="var(--logo-shine, #d6f65a)"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          fill="none"
-        />
-      </svg>
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <img
+        src="/assets/logo.png"
+        alt=""
+        className="size-[1.3em] shrink-0 object-contain"
+      />
       <span className="font-sans text-[1em] font-[900] lowercase leading-none tracking-[-0.055em] [font-stretch:125%]">
         dealdrip
       </span>
