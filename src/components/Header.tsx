@@ -1,173 +1,115 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
-import { useStore, CategoryFilter } from '@/context/StoreContext';
+import { motion } from 'motion/react';
+import { Menu, Shield, ShoppingBag, User } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
-import { User, Shield } from 'lucide-react';
+import { useShop } from '@/store/shop';
+import { selectCartTotalCount, useCartStore } from '@/store/useCartStore';
+import { scrollToId } from '@/lib/scroll';
+import { Logo } from './ui';
+
+const NAV = [
+  { id: 'shop', label: 'Shop all' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'night', label: 'Night shift' },
+  { id: 'deal', label: 'Deal of the day' },
+];
 
 export function Header() {
-  const { bagCount, openBag, setFilter } = useStore();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const router = useRouter();
-  const pathname = usePathname();
+  const isHydrated = useCartStore((s) => s.isHydrated);
+  const rawCount = useCartStore(selectCartTotalCount);
+  const count = isHydrated ? rawCount : 0;
+  const bump = useShop((s) => s.bump);
+  const openCart = useShop((s) => s.openCart);
+  const setMenu = useShop((s) => s.setMenu);
+
   const { data: session } = authClient.useSession();
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    handleScroll();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleNavClick = (category: CategoryFilter) => {
-    setFilter(category);
-    setMobileMenuOpen(false);
-
-    if (pathname !== '/') {
-      router.push('/#collection');
-      return;
-    }
-
-    const collectionEl = document.getElementById('collection');
-    if (collectionEl) {
-      collectionEl.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  // Close mobile nav on escape
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
-
-  const isAdmin = (session?.user as any)?.role === 'admin';
+  const isAdmin =
+    (session?.user as { role?: string } | undefined)?.role === 'admin';
+  const firstName = session?.user?.name?.split(' ')[0];
 
   return (
-    <>
-      <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
-        <Link className="wordmark" href="/" aria-label="Deal Drip home">
-          <img src="/assets/logo.png" alt="" className="brand-logo" width="28" height="28" />
-          <span>DEAL DRIP</span>
-        </Link>
-        <nav className="desktop-nav" aria-label="Main navigation">
-          <button onClick={() => handleNavClick('All')}>Shop all</button>
-          <button onClick={() => handleNavClick('Audio')}>Audio</button>
-          <button onClick={() => handleNavClick('Gaming')}>Gaming</button>
-          <button onClick={() => handleNavClick('Everyday')}>Everyday</button>
-        </nav>
-        <div className="header-actions">
-          <span className="edition">OBJECTS FOR WHAT’S NEXT</span>
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-3 pt-3 lg:px-8 lg:pt-5">
+        <a
+          href="#top"
+          onClick={(e) => {
+            e.preventDefault();
+            scrollToId('top', 0);
+          }}
+          className="pointer-events-auto inline-flex h-11 items-center rounded-full bg-paper/80 px-4 text-[21px] text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl"
+          aria-label="DealDrip home"
+        >
+          <Logo />
+        </a>
 
+        <nav
+          className="pointer-events-auto hidden h-11 items-center gap-1 rounded-full bg-paper/80 p-1 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl lg:flex"
+          aria-label="Primary"
+        >
+          {NAV.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => scrollToId(n.id)}
+              className="label rounded-full px-4 py-[11px] transition hover:bg-ink hover:text-bone"
+            >
+              {n.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="pointer-events-auto flex items-center gap-2">
           {isAdmin && (
             <Link
               href="/admin"
-              className="account-toggle account-admin"
+              className="hidden h-11 items-center gap-1.5 rounded-full bg-paper/80 px-3.5 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl transition hover:bg-ink hover:text-volt sm:inline-flex"
               aria-label="Admin Dashboard"
             >
-              <Shield size={16} />
-              <span className="account-text">Admin</span>
+              <Shield className="size-4" strokeWidth={2.2} />
+              <span className="label">Admin</span>
             </Link>
           )}
 
-          {session?.user ? (
-            <Link
-              href="/account"
-              className="account-toggle"
-              aria-label="My Account"
-            >
-              <User size={16} />
-              <span className="account-text">Account</span>
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className="account-toggle"
-              aria-label="Sign in"
-            >
-              <User size={16} />
-              <span className="account-text">Sign in</span>
-            </Link>
-          )}
+          <Link
+            href={session?.user ? '/account' : '/login'}
+            className="hidden h-11 items-center gap-1.5 rounded-full bg-paper/80 px-3.5 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl transition hover:bg-ink hover:text-bone sm:inline-flex"
+            aria-label={session?.user ? 'Customer account' : 'Sign in'}
+          >
+            <User className="size-4" strokeWidth={2.2} />
+            <span className="label max-w-[84px] truncate">
+              {firstName || 'Sign in'}
+            </span>
+          </Link>
 
           <button
-            className="bag-toggle"
-            onClick={openBag}
-            aria-label={`Open shopping bag, ${bagCount} items`}
+            id="bag-button"
+            onClick={openCart}
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-ink pl-4 pr-1.5 text-[14px] font-semibold text-bone shadow-[0_8px_30px_-12px_rgba(0,0,0,0.45)] transition active:scale-95"
+            aria-label={`Open bag, ${count} item${count === 1 ? '' : 's'}`}
           >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M5 7.5h14l1 13H4l1-13Z" />
-              <path d="M8 8V6a4 4 0 0 1 8 0v2" />
-            </svg>
-            <span className="bag-label">Bag</span>
-            <span className="bag-count">{bagCount}</span>
+            <ShoppingBag className="size-[17px]" strokeWidth={2.2} />
+            <span className="hidden sm:inline">Bag</span>
+            <motion.span
+              key={bump}
+              initial={{ scale: bump ? 1.6 : 1 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 14 }}
+              className="grid h-8 min-w-8 place-items-center rounded-full bg-volt px-2 font-mono text-[12px] font-semibold text-ink"
+            >
+              {count}
+            </motion.span>
           </button>
+
           <button
-            className={`menu-toggle icon-button ${mobileMenuOpen ? 'is-open' : ''}`}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            onClick={() => setMenu(true)}
+            className="grid size-11 place-items-center rounded-full bg-paper/80 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl transition active:scale-95 lg:hidden"
+            aria-label="Open menu"
           >
-            <span className="bar bar-1"></span>
-            <span className="bar bar-2"></span>
-            <span className="bar bar-3"></span>
+            <Menu className="size-5" />
           </button>
         </div>
-      </header>
-
-      {mobileMenuOpen && (
-        <>
-          <div
-            className="mobile-nav-backdrop"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <nav className="mobile-nav" aria-label="Mobile navigation">
-            <button onClick={() => handleNavClick('All')}>Shop all</button>
-            <button onClick={() => handleNavClick('Audio')}>Audio</button>
-            <button onClick={() => handleNavClick('Gaming')}>Gaming</button>
-            <button onClick={() => handleNavClick('Everyday')}>Everyday</button>
-            <div className="mobile-nav-divider"></div>
-            {isAdmin && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mobile-nav-link admin-link"
-              >
-                <Shield size={18} />
-                <span>Admin Dashboard</span>
-              </Link>
-            )}
-            {session?.user ? (
-              <Link
-                href="/account"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mobile-nav-link"
-              >
-                <User size={18} />
-                <span>My Account</span>
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mobile-nav-link"
-              >
-                <User size={18} />
-                <span>Sign in / Register</span>
-              </Link>
-            )}
-          </nav>
-        </>
-      )}
-    </>
+      </div>
+    </header>
   );
 }

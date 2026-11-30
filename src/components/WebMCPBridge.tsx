@@ -1,31 +1,68 @@
 'use client';
 
 import { useEffect } from 'react';
-import { catalog, getProduct } from '@/data/catalog';
+import { getProduct } from '@/data/catalog';
+import { useShop } from '@/store/shop';
 import { useStore } from '@/context/StoreContext';
+
+const REVERSE_CAT: Record<string, 'Audio' | 'Gaming' | 'Everyday'> = {
+  sound: 'Audio',
+  play: 'Gaming',
+  everyday: 'Everyday',
+};
+
+interface ModelContextTool<TInput = Record<string, unknown>, TOutput = unknown> {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: { readOnlyHint?: boolean };
+  execute: (input: TInput) => TOutput;
+}
+
+interface ModelContextLike {
+  registerTool?: <TInput, TOutput>(
+    tool: ModelContextTool<TInput, TOutput>,
+    opts?: { signal?: AbortSignal },
+  ) => Promise<void> | void;
+}
+
+interface ListProductsInput {
+  category?: 'All' | 'Audio' | 'Gaming' | 'Everyday';
+}
+
+interface AddProductsInput {
+  items: Array<{ productId: string; quantity: number }>;
+}
 
 export function WebMCPBridge() {
   const { addToBag, openBag, bag, bagTotal } = useStore();
+  const products = useShop((s) => s.products);
 
   useEffect(() => {
-    // Preserve modelContext agent tool registration if supported
-    const context = (window as any).modelContext || (document as any).modelContext;
+    const winCtx = (window as unknown as { modelContext?: ModelContextLike })
+      .modelContext;
+    const docCtx = (document as unknown as { modelContext?: ModelContextLike })
+      .modelContext;
+    const context = winCtx || docCtx;
     if (!context?.registerTool) return;
 
     const lifecycle = new AbortController();
-    const register = (tool: any) => {
+    const register = <TInput, TOutput>(
+      tool: ModelContextTool<TInput, TOutput>,
+    ) => {
       try {
         Promise.resolve(
-          context.registerTool(tool, { signal: lifecycle.signal })
+          context.registerTool?.(tool, { signal: lifecycle.signal }),
         ).catch(() => {});
       } catch {}
     };
 
-    register({
+    register<ListProductsInput, unknown>({
       name: 'list_products',
       title: 'Browse Deal Drip products',
       description:
-        'Read the product catalog and sample prices for this storefront concept.',
+        'Read the live product catalog and NPR prices for Deal Drip Nepal.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -37,31 +74,35 @@ export function WebMCPBridge() {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true },
-      execute(input: any) {
+      execute(input) {
         if (
           input?.category &&
           !['All', 'Audio', 'Gaming', 'Everyday'].includes(input.category)
         ) {
           throw Error('Invalid category');
         }
-        return catalog
-          .filter(
-            (p) =>
+        return products
+          .filter((p) => {
+            const mapped = REVERSE_CAT[p.category];
+            return (
               !input?.category ||
               input.category === 'All' ||
-              p.category === input.category
-          )
-          .map(({ id, name, category, price }) => ({
-            id,
-            name,
-            category,
-            price,
+              mapped === input.category
+            );
+          })
+          .map((p) => ({
+            id: p.dbId,
+            slug: p.slug,
+            name: `${p.name} · ${p.variant}`,
+            category: REVERSE_CAT[p.category],
+            price: p.price,
+            stock: p.stock,
             currency: 'NPR',
           }));
       },
     });
 
-    register({
+    register<AddProductsInput, unknown>({
       name: 'add_products_to_bag',
       title: 'Add products to bag',
       description:
@@ -88,28 +129,31 @@ export function WebMCPBridge() {
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false },
-      execute(input: any) {
+      execute(input) {
         if (
           !input ||
           !Array.isArray(input.items) ||
           !input.items.length ||
           input.items.length > 20 ||
           input.items.some(
-            (x: any) =>
+            (x) =>
               !getProduct(x.productId) ||
               !Number.isInteger(x.quantity) ||
               x.quantity < 1 ||
-              x.quantity > 99
+              x.quantity > 99,
           )
         ) {
           throw Error('Invalid products or quantities');
         }
 
-        input.items.forEach((x: any) => addToBag(x.productId, x.quantity));
+        input.items.forEach((x) => addToBag(x.productId, x.quantity));
         openBag();
 
         return {
-          items: Object.entries(bag).map(([id, quantity]) => ({ id, quantity })),
+          items: Object.entries(bag).map(([id, quantity]) => ({
+            id,
+            quantity,
+          })),
           total: bagTotal,
           currency: 'NPR',
           orderSubmitted: false,
@@ -120,7 +164,7 @@ export function WebMCPBridge() {
     return () => {
       lifecycle.abort();
     };
-  }, [addToBag, openBag, bag, bagTotal]);
+  }, [addToBag, openBag, bag, bagTotal, products]);
 
   return null;
 }

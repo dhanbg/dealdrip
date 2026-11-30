@@ -1,13 +1,5 @@
 import * as THREE from 'three';
 
-// Node name prefixes for the inner top wireless charging surface (becomes white in white variant)
-const TOP_SURFACE_PREFIXES = [
-  'top-smooth-panel',
-  'wireless-pad-outer-ring',
-  'wireless-pad-raised-disc',
-  'wireless-pad-embossed-bolt',
-];
-
 // Node name prefixes & hashes for the top border / outer trim (kept sleek black in both variants)
 const TOP_BORDER_PREFIXES = [
   'top-outer-trim',
@@ -70,9 +62,11 @@ export function setupSpeakerModel(content: THREE.Object3D) {
       }
     });
 
-    // 1. Top inset light guide: soft clean frosted bezel transition (scaled to keep border slim/short)
+    // 1. Top inset light guide: soft clean frosted bezel transition (scaled only on legacy unbaked speaker-web.glb)
     if (name.startsWith('top-inset-light-guide')) {
-      mesh.scale.set(1.045, 1.045, 1.0);
+      if (Math.abs(mesh.scale.x - 1) < 0.001) {
+        mesh.scale.set(1.045, 1.045, 1.0);
+      }
       mats.forEach((mat) => {
         const m = mat as THREE.MeshStandardMaterial;
         if (m) {
@@ -146,7 +140,7 @@ export function setupSpeakerModel(content: THREE.Object3D) {
       lowerName.includes('gltf_2') ||
       nodeName.includes('top-smooth-panel');
 
-    if (isPanel) {
+    if (isPanel && Math.abs(mesh.scale.x - 1) < 0.001) {
       mesh.scale.set(1.045, 1.045, 1.0);
     }
 

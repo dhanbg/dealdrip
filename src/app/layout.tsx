@@ -1,42 +1,65 @@
-import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, Manrope } from "next/font/google";
-import "./globals.css";
-import { StoreProvider } from "@/context/StoreContext";
-import { Toaster } from "sonner";
-import { Toast } from "@/components/Toast";
-import { ProductDialog } from "@/components/ProductDialog";
-import { BagDialog } from "@/components/BagDialog";
-import { CheckoutDialog } from "@/components/CheckoutDialog";
-import { WebMCPBridge } from "@/components/WebMCPBridge";
+import type { Metadata, Viewport } from 'next';
+import {
+  Archivo,
+  Instrument_Serif,
+  JetBrains_Mono,
+  Space_Grotesk,
+  Manrope,
+} from 'next/font/google';
+import './globals.css';
+import { StoreProvider } from '@/context/StoreContext';
+import { Toaster } from 'sonner';
+import { WebMCPBridge } from '@/components/WebMCPBridge';
+
+const archivo = Archivo({
+  subsets: ['latin'],
+  axes: ['wdth'],
+  variable: '--font-archivo',
+  display: 'swap',
+});
+
+const instrumentSerif = Instrument_Serif({
+  weight: '400',
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  variable: '--font-instrument-serif',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space",
-  subsets: ["latin"],
-  weight: ["500", "700"],
-  display: "swap",
+  variable: '--font-space',
+  subsets: ['latin'],
+  weight: ['500', '700'],
+  display: 'swap',
 });
 
 const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  display: "swap",
+  variable: '--font-manrope',
+  subsets: ['latin'],
+  weight: ['400', '600'],
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: "Deal Drip — Beyond the screen",
+  title: 'Deal Drip — Gear with drip. Prices without.',
   description:
-    "Find your next setup in another dimension. Deal Drip’s curated audio, gaming, and everyday essentials, in interactive 3D.",
+    'Shop curated tech drops in immersive 3D: audio interfaces, RGB keyboards, phone coolers and everyday carry across Nepal with eSewa, NPS & Cash on Delivery.',
   icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/apple-touch-icon.png',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#08090C",
-  width: "device-width",
+  themeColor: '#0f0f10',
+  width: 'device-width',
   initialScale: 1,
   userScalable: true,
 };
@@ -49,18 +72,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${manrope.variable}`}
+      className={`${archivo.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${manrope.variable}`}
     >
       <body>
-        <a className="skip-link" href="#collection">
-          Skip to products
-        </a>
         <StoreProvider>
           {children}
-          <ProductDialog />
-          <BagDialog />
-          <CheckoutDialog />
-          <Toast />
           <WebMCPBridge />
           <Toaster richColors position="top-right" closeButton theme="dark" />
         </StoreProvider>

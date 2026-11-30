@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { toast } from 'sonner';
-import { catalog, getProduct, getPreviewUrl, Product } from '@/data/catalog';
+import { getProduct, getPreviewUrl, Product } from '@/data/catalog';
 import { CartItem } from '@/types/cart';
 
 interface CartState {
@@ -10,7 +10,12 @@ interface CartState {
   isHydrated: boolean;
 
   // Actions
-  addItem: (productOrId: Product | string, count?: number, variantId?: string) => void;
+  addItem: (
+    productOrId: Product | string,
+    count?: number,
+    variantId?: string,
+    options?: { silent?: boolean; priceOverride?: number; imageOverride?: string }
+  ) => void;
   updateQuantity: (cartKey: string, nextQty: number) => void;
   incrementQuantity: (cartKey: string) => void;
   decrementQuantity: (cartKey: string) => void;
@@ -35,7 +40,7 @@ export const useCartStore = create<CartState>()(
       closeDrawer: () => set({ isDrawerOpen: false }),
       toggleDrawer: () => set((state) => ({ isDrawerOpen: !state.isDrawerOpen })),
 
-      addItem: (productOrId, count = 1, variantId) => {
+      addItem: (productOrId, count = 1, variantId, options) => {
         const product =
           typeof productOrId === 'string' ? getProduct(productOrId) : productOrId;
         if (!product) return;
@@ -54,7 +59,11 @@ export const useCartStore = create<CartState>()(
         const variantObj = product.variants?.find((v) => v.id === resolvedVariantId);
         const variantName = variantObj?.name;
         const color = variantObj?.color || product.color;
-        const thumbnail = getPreviewUrl(product, resolvedVariantId);
+        const thumbnail = options?.imageOverride || getPreviewUrl(product, resolvedVariantId);
+        const unitPrice =
+          options?.priceOverride && options.priceOverride > 0
+            ? options.priceOverride
+            : product.price;
 
         set((state) => {
           const existing = state.items[cartKey];
@@ -71,7 +80,7 @@ export const useCartStore = create<CartState>()(
             variantName,
             color,
             quantity: nextQty,
-            price: product.price,
+            price: unitPrice,
             currency: 'NPR',
           };
 
@@ -83,8 +92,10 @@ export const useCartStore = create<CartState>()(
           };
         });
 
-        const finishLabel = variantName ? ` (${variantName})` : '';
-        toast.success(`${product.name}${finishLabel} added to your bag`);
+        if (!options?.silent) {
+          const finishLabel = variantName ? ` (${variantName})` : '';
+          toast.success(`${product.name}${finishLabel} added to your bag`);
+        }
       },
 
       updateQuantity: (cartKey, nextQty) => {

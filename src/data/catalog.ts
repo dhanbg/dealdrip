@@ -412,7 +412,23 @@ export const chapters: Chapter[] = [
   },
 ];
 
-export const getProduct = (id: string): Product | undefined => catalog.find(p => p.id === id);
+const SLUG_TO_CATALOG_ID: Record<string, string> = {
+  'scarlett-solo-4th-gen': 'scarlett4',
+  'f26-magnetic-cooler': 'f26',
+  'tf200-rgb-keyboard': 'keyboard',
+  'dawn-clock-speaker': 'speaker',
+  '3-in-1-cable-basic': 'basic',
+  'fold-bottle': 'bottle',
+  'f25-clamp-cooler': 'f25',
+  'scarlett-solo-3rd-gen': 'scarlett3',
+  '3-in-1-cable-premium': 'premium',
+  'f18-clamp-cooler': 'f18',
+};
+
+export const getProduct = (id: string): Product | undefined => {
+  const mappedId = SLUG_TO_CATALOG_ID[id] || id;
+  return catalog.find((p) => p.id === mappedId);
+};
 
 export const formatMoney = (n: number): string => 'Rs. ' + n.toLocaleString('en-US');
 

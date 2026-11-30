@@ -1,47 +1,12 @@
-'use client';
+import { getDbProducts } from '@/db/queries/catalog';
+import { mergeDbProducts } from '@/data/products';
+import { StorefrontApp } from '@/components/StorefrontApp';
 
-import React, { useEffect } from 'react';
-import { Header } from '@/components/Header';
-import { HeroStory3D } from '@/components/HeroStory3D';
-import { CollectionSection } from '@/components/CollectionSection';
-import { KeyboardDemo3D } from '@/components/KeyboardDemo3D';
-import { ClosingSection } from '@/components/ClosingSection';
-import { Footer } from '@/components/Footer';
+export const dynamic = 'force-dynamic';
 
-export default function Home() {
-  useEffect(() => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!reduceMotion) {
-      document.body.classList.add('motion-ready');
-      const revealObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((e) => {
-            if (e.isIntersecting) {
-              e.target.classList.add('visible');
-              revealObserver.unobserve(e.target);
-            }
-          });
-        },
-        { threshold: 0.1 }
-      );
+export default async function Home() {
+  const dbProducts = await getDbProducts();
+  const initialProducts = mergeDbProducts(dbProducts);
 
-      const reveals = document.querySelectorAll('.reveal');
-      reveals.forEach((e) => revealObserver.observe(e));
-
-      return () => revealObserver.disconnect();
-    }
-  }, []);
-
-  return (
-    <>
-      <Header />
-      <main>
-        <HeroStory3D />
-        <CollectionSection />
-        <KeyboardDemo3D />
-        <ClosingSection />
-      </main>
-      <Footer />
-    </>
-  );
+  return <StorefrontApp initialProducts={initialProducts} />;
 }
