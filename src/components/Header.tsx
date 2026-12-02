@@ -84,7 +84,7 @@ export function Header() {
 
           <button
             id="bag-button"
-            onClick={openCart}
+            onClick={() => openCart()}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-ink pl-4 pr-1.5 text-[14px] font-semibold text-bone shadow-[0_8px_30px_-12px_rgba(0,0,0,0.45)] transition active:scale-95"
             aria-label={`Open bag, ${count} item${count === 1 ? '' : 's'}`}
           >

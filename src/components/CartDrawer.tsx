@@ -1,19 +1,36 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  AlertCircle,
+  ArrowLeft,
   ArrowRight,
+  Banknote,
   Check,
+  CreditCard,
+  Loader2,
   Lock,
+  MapPin,
   Minus,
   Plus,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import { findProduct, FREE_SHIPPING } from '@/data/products';
+import { NEPAL_PROVINCES } from '@/data/nepalLocations';
+import {
+  checkoutFormSchema,
+  PAYMENT_METHODS,
+  type CheckoutFormValues,
+} from '@/types/checkout';
+import { submitOrderAction } from '@/app/actions/checkout';
+import { getUserAddressesAction } from '@/app/actions/addresses';
+import { authClient } from '@/lib/auth-client';
 import { useShop } from '@/store/shop';
 import {
   selectCartSubtotal,
@@ -25,12 +42,28 @@ import { useEscape, useIsDesktop, useScrollLock } from '@/lib/hooks';
 import { scrollToId } from '@/lib/scroll';
 import { EASE, Roll } from './ui';
 
+interface SavedAddress {
+  id: string;
+  label?: string | null;
+  fullName?: string;
+  phone?: string;
+  province?: string;
+  district?: string;
+  municipality?: string;
+  ward?: string;
+  areaTole?: string;
+  streetLandmark?: string | null;
+  deliveryInstructions?: string | null;
+}
+
 export function CartDrawer() {
   const open = useCartStore((s) => s.isDrawerOpen);
   return <AnimatePresence>{open && <Drawer key="drawer" />}</AnimatePresence>;
 }
 
 function Drawer() {
+  const step = useShop((s) => s.cartStep);
+  const setStep = useShop((s) => s.setCartStep);
   const close = useShop((s) => s.closeCart);
   const isHydrated = useCartStore((s) => s.isHydrated);
   const rawCount = useCartStore(selectCartTotalCount);
@@ -39,6 +72,13 @@ function Drawer() {
   const drag = useDragControls();
   useScrollLock(true);
   useEscape(true, close);
+
+  const title =
+    step === 'bag'
+      ? 'Your bag'
+      : step === 'checkout'
+        ? 'Nepal checkout'
+        : 'Order placed';
 
   return (
     <>
@@ -53,8 +93,8 @@ function Drawer() {
       <motion.aside
         role="dialog"
         aria-modal="true"
-        aria-label="Your bag"
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92svh] flex-col overflow-hidden rounded-t-[30px] bg-bone text-ink shadow-2xl lg:inset-y-3 lg:left-auto lg:right-3 lg:max-h-none lg:w-[460px] lg:rounded-[30px]"
+        aria-label={title}
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92svh] flex-col overflow-hidden rounded-t-[30px] bg-bone text-ink shadow-2xl lg:inset-y-3 lg:left-auto lg:right-3 lg:max-h-none lg:w-[480px] lg:rounded-[30px]"
         initial={desktop ? { x: '110%' } : { y: '100%' }}
         animate={{ x: 0, y: 0 }}
         exit={desktop ? { x: '110%' } : { y: '100%' }}
@@ -75,12 +115,27 @@ function Drawer() {
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15 lg:hidden" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-[30px]">Your bag</h2>
-              <span className="mt-1 font-mono text-[13px] text-ink/50">
-                ({count})
-              </span>
+              {step === 'checkout' && (
+                <button
+                  type="button"
+                  onClick={() => setStep('bag')}
+                  className="grid size-9 place-items-center rounded-full bg-ink/[0.06] transition hover:bg-ink/10"
+                  aria-label="Back to bag"
+                >
+                  <ArrowLeft className="size-4" />
+                </button>
+              )}
+              <h2 className="font-display text-[28px] lg:text-[30px]">
+                {title}
+              </h2>
+              {step === 'bag' && (
+                <span className="mt-1 font-mono text-[13px] text-ink/50">
+                  ({count})
+                </span>
+              )}
             </div>
             <button
+              type="button"
               onClick={close}
               autoFocus
               className="grid size-10 place-items-center rounded-full bg-ink/[0.06] transition active:scale-90"
@@ -90,9 +145,20 @@ function Drawer() {
             </button>
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <BagStep />
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            className="flex min-h-0 flex-1 flex-col"
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ duration: 0.28, ease: EASE }}
+          >
+            {step === 'bag' && <BagStep />}
+            {step === 'checkout' && <CheckoutStep />}
+            {step === 'success' && <SuccessStep />}
+          </motion.div>
+        </AnimatePresence>
       </motion.aside>
     </>
   );
@@ -110,11 +176,11 @@ function Scroll({ children }: { children: ReactNode }) {
 }
 
 function BagStep() {
-  const router = useRouter();
   const products = useShop((s) => s.products);
   const add = useShop((s) => s.add);
   const close = useShop((s) => s.closeCart);
   const open = useShop((s) => s.openProduct);
+  const setStep = useShop((s) => s.setCartStep);
 
   const itemsMap = useCartStore((s) => s.items);
   const isHydrated = useCartStore((s) => s.isHydrated);
@@ -142,11 +208,6 @@ function BagStep() {
         .slice(0, 2),
     [products, cartItems],
   );
-
-  const handleCheckout = () => {
-    closeDrawer();
-    router.push('/checkout');
-  };
 
   if (cartItems.length === 0) {
     return (
@@ -369,18 +430,18 @@ function BagStep() {
           </div>
           <div className="flex justify-between">
             <dt className="text-ink/60">Nepal Shipping</dt>
-            <dd className="text-[13px] text-ink/70">Calculated at checkout</dd>
+            <dd className="text-[13px] text-ink/70">Free across Nepal</dd>
           </div>
           <div className="flex justify-between border-t border-ink/10 pt-2 text-[16px] font-bold">
-            <dt>Estimated Total</dt>
+            <dt>Total</dt>
             <dd className="tabular-nums">{money(subtotal)}</dd>
           </div>
         </dl>
         <button
-          onClick={handleCheckout}
+          onClick={() => setStep('checkout')}
           className="group mt-4 inline-flex h-14 w-full items-center justify-between rounded-full bg-ink pl-6 pr-2 text-[15px] font-semibold text-bone active:scale-[0.99]"
         >
-          <Roll>Proceed to Checkout</Roll>
+          <Roll>Checkout</Roll>
           <span className="flex items-center gap-3">
             <span className="font-mono tabular-nums">{money(subtotal)}</span>
             <span className="grid size-10 place-items-center rounded-full bg-volt text-ink">
@@ -402,5 +463,563 @@ function BagStep() {
         </div>
       </div>
     </>
+  );
+}
+
+function CheckoutStep() {
+  const setStep = useShop((s) => s.setCartStep);
+  const setLastOrder = useShop((s) => s.setLastOrder);
+
+  const itemsMap = useCartStore((s) => s.items);
+  const isHydrated = useCartStore((s) => s.isHydrated);
+  const rawSubtotal = useCartStore(selectCartSubtotal);
+  const clearCart = useCartStore((s) => s.clearCart);
+
+  const cartItems = useMemo(
+    () => (isHydrated ? Object.values(itemsMap) : []),
+    [isHydrated, itemsMap],
+  );
+  const subtotal = isHydrated ? rawSubtotal : 0;
+  const totalCount = cartItems.reduce((sum, it) => sum + it.quantity, 0);
+
+  const { data: session } = authClient.useSession();
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutFormSchema),
+    mode: 'onBlur',
+    defaultValues: {
+      fullName: '',
+      phone: '',
+      email: '',
+      province: 'bagmati',
+      district: 'Kathmandu',
+      municipality: '',
+      ward: '',
+      areaTole: '',
+      streetLandmark: '',
+      deliveryInstructions: '',
+      paymentMethod: 'cod',
+    },
+  });
+
+  useEffect(() => {
+    if (!session?.user) return;
+    if (session.user.name && !watch('fullName')) {
+      setValue('fullName', session.user.name);
+    }
+    if (session.user.email && !watch('email')) {
+      setValue('email', session.user.email);
+    }
+    getUserAddressesAction().then((res) => {
+      if (res.success && res.addresses && res.addresses.length > 0) {
+        setSavedAddresses(res.addresses);
+      }
+    });
+  }, [session, setValue, watch]);
+
+  const selectedProvinceId = watch('province');
+  const selectedPaymentMethod = watch('paymentMethod');
+  const currentProvince =
+    NEPAL_PROVINCES.find((p) => p.id === selectedProvinceId) ||
+    NEPAL_PROVINCES[2];
+
+  const applySavedAddress = (addr: SavedAddress) => {
+    if (addr.fullName) setValue('fullName', addr.fullName);
+    if (addr.phone) setValue('phone', addr.phone);
+    if (addr.province) setValue('province', addr.province);
+    if (addr.district) setValue('district', addr.district);
+    if (addr.municipality) setValue('municipality', addr.municipality);
+    if (addr.ward) setValue('ward', addr.ward);
+    if (addr.areaTole) setValue('areaTole', addr.areaTole);
+    if (addr.streetLandmark) setValue('streetLandmark', addr.streetLandmark);
+    if (addr.deliveryInstructions) {
+      setValue('deliveryInstructions', addr.deliveryInstructions);
+    }
+  };
+
+  const onSubmit = async (data: CheckoutFormValues) => {
+    if (cartItems.length === 0) {
+      setStep('bag');
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await submitOrderAction({
+        customer: {
+          fullName: data.fullName,
+          phone: data.phone,
+          email: data.email,
+        },
+        deliveryAddress: {
+          country: 'Nepal',
+          province: currentProvince.name,
+          district: data.district,
+          municipality: data.municipality,
+          ward: data.ward,
+          areaTole: data.areaTole,
+          streetLandmark: data.streetLandmark || undefined,
+          deliveryInstructions: data.deliveryInstructions || undefined,
+        },
+        paymentMethod: data.paymentMethod,
+        items: cartItems.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+        notes: data.deliveryInstructions || undefined,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error || 'Failed to place order.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (res.paymentInit?.formAction && res.paymentInit?.formData) {
+        clearCart();
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = res.paymentInit.formAction;
+        Object.entries(res.paymentInit.formData).forEach(([k, v]) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = k;
+          input.value = String(v);
+          form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      if (res.paymentInit?.redirectUrl) {
+        clearCart();
+        window.location.href = res.paymentInit.redirectUrl;
+        return;
+      }
+
+      clearCart();
+      setLastOrder({
+        orderReference: res.orderReference || 'DD-ORDER',
+        total: subtotal,
+        count: totalCount,
+        email: data.email,
+      });
+      setStep('success');
+      setSubmitting(false);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'A network error occurred while placing your order.';
+      setErrorMsg(message);
+      setSubmitting(false);
+    }
+  };
+
+  const inputCls =
+    'mt-1 h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] text-ink ring-1 ring-ink/15 outline-none transition focus:ring-2 focus:ring-ink';
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="flex min-h-0 flex-1 flex-col"
+    >
+      <Scroll>
+        {savedAddresses.length > 0 && (
+          <div className="mb-4 rounded-[18px] bg-paper p-3 ring-1 ring-ink/5">
+            <div className="label mb-2 flex items-center gap-1.5 text-ink/60">
+              <MapPin className="size-3.5" /> Saved Nepal addresses
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {savedAddresses.map((addr) => (
+                <button
+                  key={addr.id}
+                  type="button"
+                  onClick={() => applySavedAddress(addr)}
+                  className="rounded-full bg-bone px-3 py-1.5 text-[12px] font-semibold ring-1 ring-ink/15 transition hover:bg-ink hover:text-bone"
+                >
+                  {addr.label || addr.district} · {addr.areaTole}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-2xl bg-ember/15 p-3 text-[13px] text-ink ring-1 ring-ember/40"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-ember" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="space-y-4">
+          <div>
+            <div className="label mb-2 text-ink/50">1 · Contact details</div>
+            <div className="space-y-2.5">
+              <div>
+                <label className="label text-ink/70" htmlFor="cd-name">
+                  Full name
+                </label>
+                <input
+                  id="cd-name"
+                  {...register('fullName')}
+                  placeholder="Aarav Shrestha"
+                  className={inputCls}
+                />
+                {errors.fullName && (
+                  <p className="mt-1 text-[12px] text-ember">
+                    {errors.fullName.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-phone">
+                    Nepal phone
+                  </label>
+                  <input
+                    id="cd-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    {...register('phone')}
+                    placeholder="98XXXXXXXX"
+                    className={inputCls}
+                  />
+                  {errors.phone && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.phone.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-email">
+                    Email
+                  </label>
+                  <input
+                    id="cd-email"
+                    type="email"
+                    {...register('email')}
+                    placeholder="you@email.com"
+                    className={inputCls}
+                  />
+                  {errors.email && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.email.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="label mb-2 text-ink/50">
+              2 · Nepal delivery address
+            </div>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-province">
+                    Province
+                  </label>
+                  <select
+                    id="cd-province"
+                    {...register('province', {
+                      onChange: (e) => {
+                        const prov = NEPAL_PROVINCES.find(
+                          (p) => p.id === e.target.value,
+                        );
+                        if (prov && prov.districts.length > 0) {
+                          setValue('district', prov.districts[0]);
+                        }
+                      },
+                    })}
+                    className={inputCls}
+                  >
+                    {NEPAL_PROVINCES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-district">
+                    District
+                  </label>
+                  <select
+                    id="cd-district"
+                    {...register('district')}
+                    className={inputCls}
+                  >
+                    {currentProvince.districts.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[1.6fr_0.8fr] gap-2.5">
+                <div>
+                  <label
+                    className="label text-ink/70"
+                    htmlFor="cd-municipality"
+                  >
+                    Municipality / Metro
+                  </label>
+                  <input
+                    id="cd-municipality"
+                    {...register('municipality')}
+                    placeholder="Kathmandu Metro"
+                    className={inputCls}
+                  />
+                  {errors.municipality && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.municipality.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-ward">
+                    Ward
+                  </label>
+                  <input
+                    id="cd-ward"
+                    {...register('ward')}
+                    placeholder="3"
+                    className={inputCls}
+                  />
+                  {errors.ward && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.ward.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="label text-ink/70" htmlFor="cd-tole">
+                  Area / Tole / Chowk
+                </label>
+                <input
+                  id="cd-tole"
+                  {...register('areaTole')}
+                  placeholder="Jhamsikhel, near Big Mart"
+                  className={inputCls}
+                />
+                {errors.areaTole && (
+                  <p className="mt-1 text-[12px] text-ember">
+                    {errors.areaTole.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="label text-ink/70" htmlFor="cd-landmark">
+                  Landmark / notes (optional)
+                </label>
+                <input
+                  id="cd-landmark"
+                  {...register('streetLandmark')}
+                  placeholder="House color, gate, or delivery time"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="label mb-2 text-ink/50">3 · Payment method</div>
+            <div className="space-y-2">
+              {PAYMENT_METHODS.filter((m) => m.enabled).map((m) => {
+                const active = selectedPaymentMethod === m.id;
+                const Icon =
+                  m.id === 'cod'
+                    ? Banknote
+                    : m.id === 'esewa'
+                      ? Wallet
+                      : CreditCard;
+                return (
+                  <label
+                    key={m.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition ${
+                      active
+                        ? 'bg-ink text-bone ring-2 ring-ink'
+                        : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      value={m.id}
+                      {...register('paymentMethod')}
+                      className="sr-only"
+                    />
+                    <span
+                      className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${
+                        active ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
+                      }`}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[14px] font-bold">{m.title}</span>
+                        {m.badge && (
+                          <span
+                            className={`label rounded-full px-2 py-0.5 text-[9px] ${
+                              active
+                                ? 'bg-bone/15 text-volt'
+                                : 'bg-ink/5 text-ink/60'
+                            }`}
+                          >
+                            {m.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        className={`mt-0.5 text-[12px] leading-snug ${
+                          active ? 'text-bone/70' : 'text-ink/60'
+                        }`}
+                      >
+                        {m.description}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </Scroll>
+
+      <div className="shrink-0 border-t border-ink/10 bg-bone px-5 pb-safe pt-4 lg:px-6 lg:pb-6">
+        <div className="flex items-center justify-between text-[14px]">
+          <span className="text-ink/60">
+            Total ({totalCount} item{totalCount === 1 ? '' : 's'})
+          </span>
+          <span className="text-[18px] font-[800] tabular-nums">
+            {money(subtotal)}
+          </span>
+        </div>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-3 inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-bone transition active:scale-[0.99] disabled:opacity-50"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="size-5 animate-spin" /> Processing order
+            </>
+          ) : selectedPaymentMethod === 'cod' ? (
+            <>
+              <Check className="size-4" /> Place COD order · {money(subtotal)}
+            </>
+          ) : (
+            <>
+              <Lock className="size-4" /> Pay {money(subtotal)} via{' '}
+              {selectedPaymentMethod === 'esewa' ? 'eSewa' : 'NPS'}
+            </>
+          )}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SuccessStep() {
+  const order = useShop((s) => s.lastOrder);
+  const close = useShop((s) => s.closeCart);
+
+  return (
+    <Scroll>
+      <div className="flex flex-col items-center py-6 text-center">
+        <motion.div
+          className="grid size-28 place-items-center rounded-full bg-volt"
+          initial={{ scale: 0.4, rotate: -30 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+        >
+          <svg viewBox="0 0 52 52" className="size-14" aria-hidden>
+            <motion.path
+              d="M14 27 l8 8 l16 -18"
+              fill="none"
+              stroke="#0f0f10"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ delay: 0.25, duration: 0.5, ease: EASE }}
+            />
+          </svg>
+        </motion.div>
+        <h3 className="mt-6 font-display text-[40px] leading-[0.9]">
+          It’s dripping
+        </h3>
+        <p className="font-serif text-[30px] italic leading-none">
+          your way.
+        </p>
+        {order && (
+          <div className="mt-6 w-full rounded-[20px] bg-paper p-4 text-left ring-1 ring-ink/5">
+            <div className="flex justify-between text-[14px]">
+              <span className="text-ink/60">Order</span>
+              <span className="font-mono font-semibold">
+                {order.orderReference}
+              </span>
+            </div>
+            <div className="mt-1.5 flex justify-between text-[14px]">
+              <span className="text-ink/60">Items</span>
+              <span className="tabular-nums">{order.count}</span>
+            </div>
+            <div className="mt-1.5 flex justify-between text-[14px]">
+              <span className="text-ink/60">Total (COD)</span>
+              <span className="font-semibold tabular-nums">
+                {money(order.total)}
+              </span>
+            </div>
+            <p className="mt-3 border-t border-ink/10 pt-3 text-[13px] text-ink/60">
+              Confirmation sent to {order.email}. Dispatches across Nepal within
+              24 hours.
+            </p>
+          </div>
+        )}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {order && (
+            <Link
+              href={`/order-confirmation/${order.orderReference}`}
+              onClick={close}
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-paper px-5 text-[14px] font-semibold text-ink ring-1 ring-ink/15 transition hover:ring-ink"
+            >
+              View order details
+            </Link>
+          )}
+          <button
+            onClick={close}
+            className="group inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-bone"
+          >
+            <Roll>Keep shopping</Roll> <ArrowRight className="size-4" />
+          </button>
+        </div>
+      </div>
+    </Scroll>
   );
 }

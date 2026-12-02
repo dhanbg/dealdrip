@@ -34,10 +34,13 @@ export async function saveAddressAction(data: AddressInput & { id?: string }) {
     }
 
     revalidatePath('/account/addresses');
-    revalidatePath('/checkout');
+    revalidatePath('/');
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to save address.',
+    };
   }
 }
 
@@ -47,8 +50,11 @@ export async function deleteAddressAction(addressId: string) {
     await deleteUserAddress(addressId, user.id);
     revalidatePath('/account/addresses');
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to delete address.',
+    };
   }
 }
 
@@ -57,8 +63,12 @@ export async function getUserAddressesAction() {
     const user = await assertUser();
     const addrs = await getUserAddresses(user.id);
     return { success: true, addresses: addrs };
-  } catch (err: any) {
-    return { success: false, addresses: [], error: err.message };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      addresses: [],
+      error: err instanceof Error ? err.message : 'Failed to load addresses.',
+    };
   }
 }
 

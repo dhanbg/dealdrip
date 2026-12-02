@@ -25,12 +25,21 @@ export type Flight = {
 };
 
 type Overlay = { pdp: string | null; bag: boolean };
+export type CartStep = 'bag' | 'checkout' | 'success';
+export type LastOrderInfo = {
+  orderReference: string;
+  total: number;
+  count: number;
+  email: string;
+};
 
 type ShopState = {
   products: Product[];
   wishlist: string[];
   pdp: string | null;
   pdpVariant: string | null;
+  cartStep: CartStep;
+  lastOrder: LastOrderInfo | null;
   menuOpen: boolean;
   toasts: ToastItem[];
   flights: Flight[];
@@ -48,8 +57,10 @@ type ShopState = {
   openProduct: (slugOrId: string, variantId?: string) => void;
   setPdpVariant: (variantId: string | null) => void;
   closeProduct: () => void;
-  openCart: () => void;
+  openCart: (step?: CartStep) => void;
   closeCart: () => void;
+  setCartStep: (step: CartStep) => void;
+  setLastOrder: (order: LastOrderInfo | null) => void;
   setMenu: (open: boolean) => void;
   setFilter: (f: Category | 'all') => void;
   dismissToast: (id: number) => void;
@@ -77,6 +88,8 @@ export const useShop = create<ShopState>()(
       wishlist: [],
       pdp: null,
       pdpVariant: null,
+      cartStep: 'bag',
+      lastOrder: null,
       menuOpen: false,
       toasts: [],
       flights: [],
@@ -171,10 +184,12 @@ export const useShop = create<ShopState>()(
         }
       },
 
-      openCart: () => {
+      openCart: (step) => {
         writeHistory({ pdp: get().pdp, bag: true });
         useCartStore.getState().openDrawer();
-        set({ menuOpen: false });
+        const nextStep =
+          step ?? (get().cartStep === 'success' ? 'bag' : get().cartStep);
+        set({ menuOpen: false, cartStep: nextStep });
       },
 
       closeCart: () => {
@@ -183,7 +198,13 @@ export const useShop = create<ShopState>()(
         } else {
           useCartStore.getState().closeDrawer();
         }
+        if (get().cartStep === 'success') {
+          setTimeout(() => set({ cartStep: 'bag' }), 500);
+        }
       },
+
+      setCartStep: (cartStep) => set({ cartStep }),
+      setLastOrder: (lastOrder) => set({ lastOrder }),
 
       setMenu: (open) => set({ menuOpen: open }),
       setFilter: (filter) => set({ filter }),
@@ -235,6 +256,11 @@ export function bindHistory() {
       useShop.getState().applyOverlay({ pdp: null, bag: true });
       return;
     }
+    if (location.hash === '#checkout') {
+      useShop.getState().setCartStep('checkout');
+      useShop.getState().applyOverlay({ pdp: null, bag: true });
+      return;
+    }
     useShop.getState().applyOverlay(null);
   };
 
@@ -252,7 +278,10 @@ export function bindHistory() {
     }
   } else if (location.hash === '#bag') {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
-    useShop.getState().openCart();
+    useShop.getState().openCart('bag');
+  } else if (location.hash === '#checkout') {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    useShop.getState().openCart('checkout');
   }
   return () => {
     window.removeEventListener('popstate', onPop);

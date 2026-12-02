@@ -219,7 +219,7 @@ export default function CartPage() {
                 </div>
 
                 <Link
-                  href="/checkout"
+                  href="/#checkout"
                   className="button button-lime cart-checkout-cta"
                 >
                   <span>Proceed to Checkout</span>
