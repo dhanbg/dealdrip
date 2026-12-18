@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getOrderByReference } from '@/db/queries/orders';
 import { formatMoney } from '@/data/catalog';
+import { MetaPurchaseTracker } from '@/components/MetaPurchaseTracker';
 import {
   CheckCircle2,
   Clock,
@@ -35,6 +36,18 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
 
   return (
     <div className="checkout-page-wrapper" style={{ minHeight: '100vh', paddingBottom: '4rem' }}>
+      {(isPaid || isCod) && (
+        <MetaPurchaseTracker
+          orderReference={order.orderReference}
+          items={order.items.map((item) => ({
+            id: item.productId,
+            quantity: item.quantity,
+            itemPrice: item.unitPrice,
+          }))}
+          value={order.total}
+          currency={order.currency || 'NPR'}
+        />
+      )}
       <header className="checkout-minimal-header">
         <div className="checkout-header-inner">
           <Link href="/" className="wordmark" aria-label="Deal Drip home">

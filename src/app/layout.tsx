@@ -10,6 +10,7 @@ import './globals.css';
 import { StoreProvider } from '@/context/StoreContext';
 import { Toaster } from 'sonner';
 import { WebMCPBridge } from '@/components/WebMCPBridge';
+import { MetaPixel } from '@/components/MetaPixel';
 
 const archivo = Archivo({
   subsets: ['latin'],
@@ -75,6 +76,7 @@ export default function RootLayout({
       className={`${archivo.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${manrope.variable}`}
     >
       <body>
+        <MetaPixel />
         <StoreProvider>
           {children}
           <WebMCPBridge />

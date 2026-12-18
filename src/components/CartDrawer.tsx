@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { useForm } from 'react-hook-form';
@@ -39,6 +39,10 @@ import {
 } from '@/store/useCartStore';
 import { money } from '@/lib/format';
 import { useEscape, useIsDesktop, useScrollLock } from '@/lib/hooks';
+import {
+  trackMetaInitiateCheckout,
+  trackMetaPurchase,
+} from '@/lib/meta-pixel';
 import { scrollToId } from '@/lib/scroll';
 import { EASE, Roll } from './ui';
 
@@ -486,6 +490,23 @@ function CheckoutStep() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const trackedCheckoutRef = useRef(false);
+
+  useEffect(() => {
+    if (!isHydrated || cartItems.length === 0 || trackedCheckoutRef.current) {
+      return;
+    }
+    trackedCheckoutRef.current = true;
+    trackMetaInitiateCheckout({
+      items: cartItems.map((item) => ({
+        id: item.productId,
+        quantity: item.quantity,
+        itemPrice: item.price,
+      })),
+      value: subtotal,
+      currency: 'NPR',
+    });
+  }, [isHydrated, cartItems, subtotal]);
 
   const {
     register,
@@ -610,10 +631,25 @@ function CheckoutStep() {
         return;
       }
 
+      const orderRef = res.orderReference || 'DD-ORDER';
+      const orderTotal = res.total ?? subtotal;
+      const orderCurrency = res.currency ?? 'NPR';
+      if (res.orderReference) {
+        trackMetaPurchase({
+          orderReference: res.orderReference,
+          items: cartItems.map((item) => ({
+            id: item.productId,
+            quantity: item.quantity,
+            itemPrice: item.price,
+          })),
+          value: orderTotal,
+          currency: orderCurrency,
+        });
+      }
       clearCart();
       setLastOrder({
-        orderReference: res.orderReference || 'DD-ORDER',
-        total: subtotal,
+        orderReference: orderRef,
+        total: orderTotal,
         count: totalCount,
         email: data.email,
       });

@@ -29,6 +29,7 @@ import {
 import { useShop } from '@/store/shop';
 import { money } from '@/lib/format';
 import { useEscape, useScrollLock } from '@/lib/hooks';
+import { trackMetaViewContent } from '@/lib/meta-pixel';
 import { StageCanvas } from '@/three/StageCanvas';
 import { ViewerScene } from '@/three/ViewerScene';
 import { EASE, Price, Roll, Stars } from './ui';
@@ -179,6 +180,16 @@ function Sheet({ product: p }: { product: Product }) {
   const family = familyOf(p, products);
   useScrollLock(true);
   useEscape(true, close);
+
+  useEffect(() => {
+    trackMetaViewContent({
+      id: p.dbId,
+      name: p.name,
+      category: CATEGORY_NAME[p.category],
+      price: p.price,
+      currency: 'NPR',
+    });
+  }, [p.dbId, p.name, p.category, p.price]);
 
   const qty = qtyState.slug === p.slug ? qtyState.qty : 1;
   const setQty = (next: number) => setQtyState({ slug: p.slug, qty: next });

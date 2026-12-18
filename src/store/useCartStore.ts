@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { toast } from 'sonner';
 import { getProduct, getPreviewUrl, Product } from '@/data/catalog';
 import { CartItem } from '@/types/cart';
+import { trackMetaAddToCart } from '@/lib/meta-pixel';
 
 interface CartState {
   items: Record<string, CartItem>;
@@ -96,6 +97,15 @@ export const useCartStore = create<CartState>()(
           const finishLabel = variantName ? ` (${variantName})` : '';
           toast.success(`${product.name}${finishLabel} added to your bag`);
         }
+
+        trackMetaAddToCart({
+          id: product.id,
+          name: product.name,
+          variant: variantName,
+          price: unitPrice,
+          quantity: safeCount,
+          currency: 'NPR',
+        });
       },
 
       updateQuantity: (cartKey, nextQty) => {

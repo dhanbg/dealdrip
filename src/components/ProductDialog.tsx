@@ -11,6 +11,7 @@ import {
   calibrateModelMaterials,
 } from '@/utils/studio3d';
 import { useStore } from '@/context/StoreContext';
+import { trackMetaViewContent } from '@/lib/meta-pixel';
 import { catalog, formatMoney, getPreviewUrl, getModelUrl } from '@/data/catalog';
 import {
   Check,
@@ -213,6 +214,13 @@ export function ProductDialog() {
       prevProductIdRef.current = quickviewProduct.id;
 
       if (isNewProduct) {
+        trackMetaViewContent({
+          id: quickviewProduct.id,
+          name: quickviewProduct.name,
+          category: quickviewProduct.category,
+          price: quickviewProduct.price,
+          currency: 'NPR',
+        });
         setQuantity(1);
         setModelStatus('Loading your closer look…');
         setModelReady(false);
