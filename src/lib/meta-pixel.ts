@@ -6,6 +6,7 @@ declare global {
       loaded?: boolean;
       version?: string;
       push?: (...args: unknown[]) => void;
+      disablePushState?: boolean;
     };
     _fbq?: unknown;
   }
@@ -48,8 +49,15 @@ export function trackMetaViewContent(params: {
   fbq('track', 'ViewContent', {
     content_ids: [params.id],
     content_name: params.name,
-    content_category: params.category,
+    ...(params.category ? { content_category: params.category } : {}),
     content_type: 'product',
+    contents: [
+      {
+        id: params.id,
+        quantity: 1,
+        item_price: params.price,
+      },
+    ],
     value: params.price,
     currency: params.currency ?? 'NPR',
   });
@@ -58,6 +66,7 @@ export function trackMetaViewContent(params: {
 export function trackMetaAddToCart(params: {
   id: string;
   name: string;
+  category?: string;
   variant?: string;
   price: number;
   quantity: number;
@@ -68,6 +77,7 @@ export function trackMetaAddToCart(params: {
   fbq('track', 'AddToCart', {
     content_ids: [params.id],
     content_name: params.variant ? `${params.name} (${params.variant})` : params.name,
+    ...(params.category ? { content_category: params.category } : {}),
     content_type: 'product',
     contents: [
       {

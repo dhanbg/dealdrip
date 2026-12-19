@@ -26,6 +26,7 @@ import {
   FREE_SHIPPING,
   type Product,
 } from '@/data/products';
+import { getProduct } from '@/data/catalog';
 import { useShop } from '@/store/shop';
 import { money } from '@/lib/format';
 import { useEscape, useScrollLock } from '@/lib/hooks';
@@ -182,10 +183,11 @@ function Sheet({ product: p }: { product: Product }) {
   useEscape(true, close);
 
   useEffect(() => {
+    const canonical = getProduct(p.dbId);
     trackMetaViewContent({
       id: p.dbId,
-      name: p.name,
-      category: CATEGORY_NAME[p.category],
+      name: canonical?.name ?? p.name,
+      category: canonical?.category ?? CATEGORY_NAME[p.category],
       price: p.price,
       currency: 'NPR',
     });

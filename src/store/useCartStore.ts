@@ -101,6 +101,7 @@ export const useCartStore = create<CartState>()(
         trackMetaAddToCart({
           id: product.id,
           name: product.name,
+          category: product.category,
           variant: variantName,
           price: unitPrice,
           quantity: safeCount,
