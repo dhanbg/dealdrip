@@ -55,7 +55,8 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
 fbq.disablePushState = true;
 fbq('init', '${META_PIXEL_ID}');
-fbq('track', 'PageView');`,
+fbq('track', 'PageView');
+window.dispatchEvent(new Event('dd-meta-pixel-ready'));`,
         }}
       />
       <noscript>

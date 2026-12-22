@@ -7,6 +7,13 @@ import {
 } from '@/lib/payments/service';
 import { PaymentMethod } from '@/lib/payments/types';
 import { auth } from '@/lib/auth';
+import {
+  extractMetaAttribution,
+  sendMetaCapiPurchase,
+} from '@/lib/meta-capi';
+import { db } from '@/db';
+import * as schema from '@/db/schema';
+import { eq } from 'drizzle-orm';
 
 export async function initiatePaymentAction(params: {
   orderReference: string;
@@ -22,6 +29,7 @@ export async function initiatePaymentAction(params: {
       orderReference: params.orderReference,
       method: params.method,
       callbackBaseUrl,
+      metaAttribution: extractMetaAttribution(headersList),
     });
 
     return result;
@@ -53,8 +61,55 @@ export async function recheckPaymentStatusAction(orderReference: string) {
 
 export async function switchOrderToCodAction(orderReference: string) {
   try {
-    const { updateOrderPaymentMethodToCod } = await import('@/db/queries/orders');
+    const { getOrderByReference, updateOrderPaymentMethodToCod } = await import('@/db/queries/orders');
     await updateOrderPaymentMethodToCod(orderReference);
+
+    const order = await getOrderByReference(orderReference);
+    if (order && order.status !== 'cancelled') {
+      const latestPayment = [...order.payments].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )[0];
+      const existingMetadata =
+        latestPayment?.metadata && typeof latestPayment.metadata === 'object'
+          ? (latestPayment.metadata as Record<string, unknown>)
+          : {};
+
+      if (!existingMetadata.metaCapiPurchaseSent) {
+        const capiResult = await sendMetaCapiPurchase({
+          orderReference: order.orderReference,
+          items: order.items.map((i) => ({
+            id: i.productId,
+            quantity: i.quantity,
+            itemPrice: i.unitPrice,
+          })),
+          value: order.total,
+          currency: order.currency || 'NPR',
+          customerEmail: order.customerEmail,
+          customerPhone: order.customerPhone,
+          customerName: order.customerName,
+          city: order.deliveryAddress.municipality || order.deliveryAddress.district,
+          state: order.deliveryAddress.province,
+          countryCode: 'np',
+          externalId: order.userId || undefined,
+          attribution: extractMetaAttribution(await headers()),
+        });
+
+        if (capiResult.sent) {
+          await db
+            .update(schema.payments)
+            .set({
+              metadata: {
+                ...existingMetadata,
+                metaCapiPurchaseSent: true,
+                metaCapiPurchaseSentAt: new Date().toISOString(),
+              },
+              updatedAt: new Date(),
+            })
+            .where(eq(schema.payments.orderId, order.id));
+        }
+      }
+    }
+
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to switch payment method' };

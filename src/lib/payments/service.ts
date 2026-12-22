@@ -14,6 +14,10 @@ import {
   sendCodOrderConfirmationEmail,
   sendPaymentSuccessEmail,
 } from '@/lib/email';
+import {
+  sendMetaCapiPurchase,
+  type MetaCapiAttribution,
+} from '@/lib/meta-capi';
 
 export function getProvider(method: PaymentMethod) {
   switch (method) {
@@ -35,6 +39,7 @@ export async function initiatePaymentForOrder(params: {
   orderReference: string;
   method: PaymentMethod;
   callbackBaseUrl: string;
+  metaAttribution?: MetaCapiAttribution;
 }): Promise<PaymentInitiationResult> {
   const order = await db.query.orders.findFirst({
     where: eq(schema.orders.orderReference, params.orderReference),
@@ -93,6 +98,7 @@ export async function initiatePaymentForOrder(params: {
         orderReference: order.orderReference,
         initiatedAt: new Date().toISOString(),
         formAction: result.formAction,
+        ...(params.metaAttribution ? { metaAttribution: params.metaAttribution } : {}),
       },
     });
   }
@@ -154,6 +160,14 @@ export async function processPaymentVerification(params: {
     };
   }
 
+  const latestPayment = [...order.payments].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  )[0];
+  const existingMetadata =
+    latestPayment?.metadata && typeof latestPayment.metadata === 'object'
+      ? (latestPayment.metadata as Record<string, unknown>)
+      : {};
+
   // 4. Verify Amount Security Check (Requirement 17)
   if (verifyResult.success && verifyResult.status === 'paid') {
     if (Math.round(verifyResult.amount) !== Math.round(order.total)) {
@@ -166,6 +180,7 @@ export async function processPaymentVerification(params: {
         .set({
           status: 'failed',
           metadata: {
+            ...existingMetadata,
             error: 'AMOUNT_MISMATCH',
             providerAmount: verifyResult.amount,
             expectedAmount: order.total,
@@ -234,6 +249,49 @@ export async function processPaymentVerification(params: {
       await db.update(schema.orders)
         .set({ paymentConfirmationEmailSent: true })
         .where(eq(schema.orders.id, order.id));
+    }
+
+    // 7. Server-side Meta Conversions API Purchase (Idempotent; deduplicated via orderReference)
+    if (!existingMetadata.metaCapiPurchaseSent) {
+      const savedAttribution = order.payments
+        .map((p) =>
+          p.metadata && typeof p.metadata === 'object'
+            ? ((p.metadata as Record<string, unknown>).metaAttribution as MetaCapiAttribution | undefined)
+            : undefined
+        )
+        .find(Boolean);
+
+      const capiResult = await sendMetaCapiPurchase({
+        orderReference: order.orderReference,
+        items: order.items.map((i) => ({
+          id: i.productId,
+          quantity: i.quantity,
+          itemPrice: i.unitPrice,
+        })),
+        value: order.total,
+        currency: order.currency || 'NPR',
+        customerEmail: order.customerEmail,
+        customerPhone: order.customerPhone,
+        customerName: order.customerName,
+        city: order.deliveryAddress.municipality || order.deliveryAddress.district,
+        state: order.deliveryAddress.province,
+        countryCode: 'np',
+        externalId: order.userId || undefined,
+        attribution: savedAttribution,
+      });
+
+      if (capiResult.sent) {
+        await db.update(schema.payments)
+          .set({
+            metadata: {
+              ...existingMetadata,
+              metaCapiPurchaseSent: true,
+              metaCapiPurchaseSentAt: new Date().toISOString(),
+            },
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.payments.orderId, order.id));
+      }
     }
 
     revalidatePath('/admin/orders');

@@ -43,6 +43,10 @@ export const env = createEnv({
     EMAIL_FROM: z.string().optional().default('Deal Drip Store <order@dealdrip.store>'),
     EMAIL_SUPPORT: z.string().optional().default('support@dealdrip.store'),
     EMAIL_ENABLED: z.string().optional().default('true'),
+
+    // Meta Conversions API (optional server-side Purchase tracking)
+    META_CAPI_ACCESS_TOKEN: z.string().optional(),
+    META_CAPI_TEST_EVENT_CODE: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url().optional(),
@@ -86,6 +90,9 @@ export const env = createEnv({
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_SUPPORT: process.env.EMAIL_SUPPORT,
     EMAIL_ENABLED: process.env.EMAIL_ENABLED,
+
+    META_CAPI_ACCESS_TOKEN: process.env.META_CAPI_ACCESS_TOKEN,
+    META_CAPI_TEST_EVENT_CODE: process.env.META_CAPI_TEST_EVENT_CODE,
 
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_MEDIA_URL: process.env.NEXT_PUBLIC_MEDIA_URL,

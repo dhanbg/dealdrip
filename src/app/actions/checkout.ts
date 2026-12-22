@@ -7,6 +7,13 @@ import { revalidatePath } from 'next/cache';
 import { initiatePaymentForOrder } from '@/lib/payments/service';
 import { sendCodOrderConfirmationEmail } from '@/lib/email';
 import { PaymentInitiationResult } from '@/lib/payments/types';
+import {
+  extractMetaAttribution,
+  sendMetaCapiPurchase,
+} from '@/lib/meta-capi';
+import { db } from '@/db';
+import * as schema from '@/db/schema';
+import { eq } from 'drizzle-orm';
 
 export interface SubmitOrderPayload {
   customer: {
@@ -61,6 +68,8 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
     });
 
     let paymentInit: PaymentInitiationResult | undefined = undefined;
+    const headersList = await headers();
+    const metaAttribution = extractMetaAttribution(headersList);
 
     // 2. Handle Payment Flow
     if (payload.paymentMethod === 'cod') {
@@ -85,9 +94,43 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
           lineTotal: i.lineTotal,
         })),
       }).catch((err) => console.warn('COD email dispatch error:', err));
+
+      // Server-side Meta Conversions API Purchase (deduplicated with browser pixel via orderReference)
+      const capiResult = await sendMetaCapiPurchase({
+        orderReference: result.orderReference,
+        items: result.items.map((i) => ({
+          id: i.productId,
+          quantity: i.quantity,
+          itemPrice: i.unitPrice,
+        })),
+        value: result.total,
+        currency: result.currency,
+        customerEmail: payload.customer.email,
+        customerPhone: payload.customer.phone,
+        customerName: payload.customer.fullName,
+        city: payload.deliveryAddress.municipality || payload.deliveryAddress.district,
+        state: payload.deliveryAddress.province,
+        countryCode: 'np',
+        externalId: userId,
+        attribution: metaAttribution,
+      });
+
+      if (capiResult.sent) {
+        await db
+          .update(schema.payments)
+          .set({
+            metadata: {
+              orderReference: result.orderReference,
+              createdVia: 'storefront_checkout',
+              metaCapiPurchaseSent: true,
+              metaCapiPurchaseSentAt: new Date().toISOString(),
+            },
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.payments.orderId, result.orderId));
+      }
     } else {
       // Online payment (eSewa / NPS)
-      const headersList = await headers();
       const host = headersList.get('host') || 'localhost:3000';
       const proto = headersList.get('x-forwarded-proto') || 'http';
       const callbackBaseUrl = `${proto}://${host}`;
@@ -96,6 +139,7 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
         orderReference: result.orderReference,
         method: payload.paymentMethod,
         callbackBaseUrl,
+        metaAttribution,
       });
 
       if (!paymentInit.success) {

@@ -16,6 +16,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 interface OrderConfirmationProps {
   params: Promise<{
     reference: string;
@@ -32,11 +34,12 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
 
   const isCod = order.paymentMethod === 'cod';
   const isPaid = order.paymentStatus === 'paid';
+  const isCancelled = order.status === 'cancelled';
   const isOnlinePayment = order.paymentMethod === 'esewa' || order.paymentMethod === 'nps';
 
   return (
     <div className="checkout-page-wrapper" style={{ minHeight: '100vh', paddingBottom: '4rem' }}>
-      {(isPaid || isCod) && (
+      {(isPaid || isCod) && !isCancelled && (
         <MetaPurchaseTracker
           orderReference={order.orderReference}
           items={order.items.map((item) => ({
