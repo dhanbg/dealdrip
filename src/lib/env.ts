@@ -18,10 +18,10 @@ export const env = createEnv({
     R2_ENDPOINT: z.string().optional(),
 
     // eSewa Gateway (ePay v2 Recommended Intent flow)
-    ESEWA_PRODUCT_CODE: z.string().optional().default('EPAYTEST'),
-    ESEWA_SECRET_KEY: z.string().optional().default('8gBm/:&EnhH.1/q'),
-    ESEWA_GATEWAY_URL: z.string().optional().default('https://rc-epay.esewa.com.np/api/epay/main/v2/form'),
-    ESEWA_STATUS_CHECK_URL: z.string().optional().default('https://rc.esewa.com.np/api/epay/transaction/status/'),
+    ESEWA_PRODUCT_CODE: z.string().optional(),
+    ESEWA_SECRET_KEY: z.string().optional(),
+    ESEWA_GATEWAY_URL: z.string().optional(),
+    ESEWA_STATUS_CHECK_URL: z.string().optional(),
     ESEWA_ENABLED: z.string().optional().default('true'),
 
     // Nepal Payment Solutions (OnePG / NPX Gateway)

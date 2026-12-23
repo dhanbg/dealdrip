@@ -13,23 +13,30 @@ export class EsewaPaymentProvider implements PaymentProvider {
   name = 'eSewa Mobile Wallet';
 
   isEnabled(): boolean {
-    return env.ESEWA_ENABLED !== 'false';
+    return (
+      env.ESEWA_ENABLED !== 'false' &&
+      !!(
+        env.ESEWA_PRODUCT_CODE &&
+        env.ESEWA_SECRET_KEY &&
+        env.ESEWA_GATEWAY_URL &&
+        env.ESEWA_STATUS_CHECK_URL
+      )
+    );
   }
 
-  private getProductCode(): string {
-    return env.ESEWA_PRODUCT_CODE || 'EPAYTEST';
-  }
+  private getConfig() {
+    const productCode = env.ESEWA_PRODUCT_CODE;
+    const secretKey = env.ESEWA_SECRET_KEY;
+    const gatewayUrl = env.ESEWA_GATEWAY_URL;
+    const statusCheckUrl = env.ESEWA_STATUS_CHECK_URL;
 
-  private getSecretKey(): string {
-    return env.ESEWA_SECRET_KEY || '8gBm/:&EnhH.1/q';
-  }
+    if (!productCode || !secretKey || !gatewayUrl || !statusCheckUrl) {
+      throw new Error(
+        'eSewa payment gateway is not fully configured. Set ESEWA_PRODUCT_CODE, ESEWA_SECRET_KEY, ESEWA_GATEWAY_URL, and ESEWA_STATUS_CHECK_URL.'
+      );
+    }
 
-  private getGatewayUrl(): string {
-    return env.ESEWA_GATEWAY_URL || 'https://rc-epay.esewa.com.np/api/epay/main/v2/form';
-  }
-
-  private getStatusCheckUrl(): string {
-    return env.ESEWA_STATUS_CHECK_URL || 'https://rc.esewa.com.np/api/epay/transaction/status/';
+    return { productCode, secretKey, gatewayUrl, statusCheckUrl };
   }
 
   /**
@@ -45,44 +52,55 @@ export class EsewaPaymentProvider implements PaymentProvider {
    * Initiates payment payload and signature for client form submission
    */
   async initiatePayment(params: PaymentInitiationParams): Promise<PaymentInitiationResult> {
-    const paymentId = `pay_esewa_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const productCode = this.getProductCode();
-    const secretKey = this.getSecretKey();
+    try {
+      const { productCode, secretKey, gatewayUrl } = this.getConfig();
+      const paymentId = `pay_esewa_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-    // Unique transaction UUID tying order reference to payment attempt
-    const transactionUuid = `${params.orderReference}-${Date.now()}`;
-    const amountStr = String(params.amount);
+      // Unique transaction UUID tying order reference to payment attempt
+      const transactionUuid = `${params.orderReference}-${Date.now()}`;
+      const amountStr = String(params.amount);
 
-    // Form fields to sign
-    const signatureMessage = `total_amount=${amountStr},transaction_uuid=${transactionUuid},product_code=${productCode}`;
-    const signature = this.generateSignature(signatureMessage, secretKey);
+      // Form fields to sign
+      const signatureMessage = `total_amount=${amountStr},transaction_uuid=${transactionUuid},product_code=${productCode}`;
+      const signature = this.generateSignature(signatureMessage, secretKey);
 
-    const successUrl = `${params.callbackBaseUrl}/api/payments/esewa/callback`;
-    const failureUrl = `${params.callbackBaseUrl}/api/payments/esewa/failure?orderRef=${params.orderReference}`;
+      const successUrl = `${params.callbackBaseUrl}/api/payments/esewa/callback`;
+      const failureUrl = `${params.callbackBaseUrl}/api/payments/esewa/failure?orderRef=${params.orderReference}`;
 
-    const formData: Record<string, string> = {
-      amount: amountStr,
-      tax_amount: '0',
-      product_service_charge: '0',
-      product_delivery_charge: '0',
-      total_amount: amountStr,
-      transaction_uuid: transactionUuid,
-      product_code: productCode,
-      signed_field_names: 'total_amount,transaction_uuid,product_code',
-      signature: signature,
-      success_url: successUrl,
-      failure_url: failureUrl,
-    };
+      const formData: Record<string, string> = {
+        amount: amountStr,
+        tax_amount: '0',
+        product_service_charge: '0',
+        product_delivery_charge: '0',
+        total_amount: amountStr,
+        transaction_uuid: transactionUuid,
+        product_code: productCode,
+        signed_field_names: 'total_amount,transaction_uuid,product_code',
+        signature: signature,
+        success_url: successUrl,
+        failure_url: failureUrl,
+      };
 
-    return {
-      success: true,
-      paymentId,
-      orderReference: params.orderReference,
-      method: 'esewa',
-      status: 'pending',
-      formAction: this.getGatewayUrl(),
-      formData,
-    };
+      return {
+        success: true,
+        paymentId,
+        orderReference: params.orderReference,
+        method: 'esewa',
+        status: 'pending',
+        formAction: gatewayUrl,
+        formData,
+      };
+    } catch (err: any) {
+      console.error('eSewa Payment Initiation failed:', err);
+      return {
+        success: false,
+        paymentId: '',
+        orderReference: params.orderReference,
+        method: 'esewa',
+        status: 'failed',
+        error: err.message || 'eSewa payment initiation failed',
+      };
+    }
   }
 
   /**
@@ -124,11 +142,13 @@ export class EsewaPaymentProvider implements PaymentProvider {
 
       const totalAmountNum = parseFloat(String(total_amount).replace(/,/g, ''));
 
+      const { productCode, secretKey } = this.getConfig();
+
       // 2. Signature verification
       if (returnedSignature && signed_field_names) {
         const fieldNames = signed_field_names.split(',');
         const signString = fieldNames.map((f: string) => `${f}=${data[f] || ''}`).join(',');
-        const expectedSignature = this.generateSignature(signString, this.getSecretKey());
+        const expectedSignature = this.generateSignature(signString, secretKey);
 
         if (expectedSignature !== returnedSignature) {
           console.warn('eSewa signature mismatch warning during callback decode');
@@ -137,7 +157,7 @@ export class EsewaPaymentProvider implements PaymentProvider {
 
       // 3. Authoritative Server-to-Server Status Inquiry
       const statusCheckRes = await this.performStatusCheck({
-        productCode: product_code || this.getProductCode(),
+        productCode: product_code || productCode,
         totalAmount: totalAmountNum,
         transactionUuid: transaction_uuid,
       });
@@ -184,7 +204,8 @@ export class EsewaPaymentProvider implements PaymentProvider {
     transactionUuid: string;
   }): Promise<{ success: boolean; status: string; refId?: string; error?: string }> {
     try {
-      const url = new URL(this.getStatusCheckUrl());
+      const { statusCheckUrl } = this.getConfig();
+      const url = new URL(statusCheckUrl);
       url.searchParams.set('product_code', params.productCode);
       url.searchParams.set('total_amount', String(params.totalAmount));
       url.searchParams.set('transaction_uuid', params.transactionUuid);
@@ -226,8 +247,22 @@ export class EsewaPaymentProvider implements PaymentProvider {
   }
 
   async checkStatus(params: { orderReference: string; paymentId: string; amount: number }): Promise<PaymentVerificationResult> {
+    let productCode: string;
+    try {
+      productCode = this.getConfig().productCode;
+    } catch (err: any) {
+      return {
+        success: false,
+        orderReference: params.orderReference,
+        paymentId: params.paymentId,
+        status: 'failed',
+        amount: params.amount,
+        error: err.message || 'eSewa payment gateway is not configured.',
+      };
+    }
+
     const statusRes = await this.performStatusCheck({
-      productCode: this.getProductCode(),
+      productCode,
       totalAmount: params.amount,
       transactionUuid: params.paymentId,
     });

@@ -17,6 +17,23 @@ import {
 
 export default async function AdminOverviewPage() {
   const stats = await getAdminStats();
+  const esewaConfigured = Boolean(
+    env.ESEWA_ENABLED !== 'false' &&
+      env.ESEWA_PRODUCT_CODE &&
+      env.ESEWA_SECRET_KEY &&
+      env.ESEWA_GATEWAY_URL &&
+      env.ESEWA_STATUS_CHECK_URL
+  );
+  const esewaIsSandbox =
+    env.ESEWA_PRODUCT_CODE === 'EPAYTEST' ||
+    (env.ESEWA_GATEWAY_URL?.includes('rc-epay') ?? false) ||
+    (env.ESEWA_STATUS_CHECK_URL?.includes('rc.esewa') ?? false);
+  const esewaStatusLabel = !esewaConfigured
+    ? 'Not Configured'
+    : esewaIsSandbox
+      ? 'Sandbox Active'
+      : 'Live Active';
+
   const npsConfigured = Boolean(
     env.NPS_ENABLED !== 'false' &&
       env.NPS_MERCHANT_ID &&
@@ -282,14 +299,18 @@ export default async function AdminOverviewPage() {
                 fontWeight: 700,
                 padding: '0.15rem 0.45rem',
                 borderRadius: '4px',
-                background: 'rgba(74, 222, 128, 0.15)',
-                color: '#4ade80',
+                background: !esewaConfigured
+                  ? 'rgba(148, 163, 184, 0.15)'
+                  : esewaIsSandbox
+                    ? 'rgba(250, 204, 21, 0.15)'
+                    : 'rgba(74, 222, 128, 0.15)',
+                color: !esewaConfigured ? '#94a3b8' : esewaIsSandbox ? '#facc15' : '#4ade80',
               }}>
-                Sandbox Active
+                {esewaStatusLabel}
               </span>
             </div>
             <div style={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.4 }}>
-              Merchant Code: <code style={{ color: '#dfff4f' }}>EPAYTEST</code><br />
+              Merchant Code: <code style={{ color: '#dfff4f' }}>{env.ESEWA_PRODUCT_CODE || 'Not set'}</code><br />
               Signature: HMAC-SHA256<br />
               Flow: Form POST + Server Inquiry
             </div>
