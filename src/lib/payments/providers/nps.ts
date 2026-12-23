@@ -23,37 +23,32 @@ export class NpsPaymentProvider implements PaymentProvider {
         env.NPS_MERCHANT_ID &&
         env.NPS_MERCHANT_NAME &&
         env.NPS_API_PASSWORD &&
-        env.NPS_SECRET_KEY
+        env.NPS_SECRET_KEY &&
+        env.NPS_API_BASE_URL &&
+        env.NPS_GATEWAY_URL
       )
     );
   }
 
-  private getMerchantId(): string {
-    return env.NPS_MERCHANT_ID || '9669';
+  private getConfig() {
+    const merchantId = env.NPS_MERCHANT_ID;
+    const merchantName = env.NPS_MERCHANT_NAME;
+    const apiPassword = env.NPS_API_PASSWORD;
+    const secretKey = env.NPS_SECRET_KEY;
+    const baseUrl = env.NPS_API_BASE_URL?.replace(/\/+$/, '');
+    const gatewayUrl = env.NPS_GATEWAY_URL;
+
+    if (!merchantId || !merchantName || !apiPassword || !secretKey || !baseUrl || !gatewayUrl) {
+      throw new Error(
+        'NPS payment gateway is not fully configured. Set NPS_MERCHANT_ID, NPS_MERCHANT_NAME, NPS_API_PASSWORD, NPS_SECRET_KEY, NPS_API_BASE_URL, and NPS_GATEWAY_URL.'
+      );
+    }
+
+    return { merchantId, merchantName, apiPassword, secretKey, baseUrl, gatewayUrl };
   }
 
-  private getMerchantName(): string {
-    return env.NPS_MERCHANT_NAME || 'ddesAPI';
-  }
-
-  private getApiPassword(): string {
-    return env.NPS_API_PASSWORD || 'Deal@134';
-  }
-
-  private getSecretKey(): string {
-    return env.NPS_SECRET_KEY || 'NR3T1G7wCrCJMRFm4RI30Q';
-  }
-
-  private getApiBaseUrl(): string {
-    return env.NPS_API_BASE_URL || 'https://apisandbox.nepalpayment.com';
-  }
-
-  private getGatewayUrl(): string {
-    return env.NPS_GATEWAY_URL || 'https://gatewaysandbox.nepalpayment.com/Payment/Index';
-  }
-
-  private getBasicAuthHeader(): string {
-    const creds = `${this.getMerchantName()}:${this.getApiPassword()}`;
+  private getBasicAuthHeader(merchantName: string, apiPassword: string): string {
+    const creds = `${merchantName}:${apiPassword}`;
     return `Basic ${Buffer.from(creds).toString('base64')}`;
   }
 
@@ -71,11 +66,8 @@ export class NpsPaymentProvider implements PaymentProvider {
    */
   async initiatePayment(params: PaymentInitiationParams): Promise<PaymentInitiationResult> {
     try {
-      const merchantId = this.getMerchantId();
-      const merchantName = this.getMerchantName();
-      const secretKey = this.getSecretKey();
-      const baseUrl = this.getApiBaseUrl();
-      const gatewayUrl = this.getGatewayUrl();
+      const { merchantId, merchantName, apiPassword, secretKey, baseUrl, gatewayUrl } =
+        this.getConfig();
 
       const amountStr = String(params.amount);
       const merchantTxnId = params.orderReference;
@@ -91,7 +83,7 @@ export class NpsPaymentProvider implements PaymentProvider {
       const response = await fetch(processIdUrl, {
         method: 'POST',
         headers: {
-          'Authorization': this.getBasicAuthHeader(),
+          'Authorization': this.getBasicAuthHeader(merchantName, apiPassword),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -159,10 +151,7 @@ export class NpsPaymentProvider implements PaymentProvider {
    */
   async verifyPayment(params: PaymentVerificationParams): Promise<PaymentVerificationResult> {
     try {
-      const merchantId = this.getMerchantId();
-      const merchantName = this.getMerchantName();
-      const secretKey = this.getSecretKey();
-      const baseUrl = this.getApiBaseUrl();
+      const { merchantId, merchantName, apiPassword, secretKey, baseUrl } = this.getConfig();
 
       const merchantTxnId = params.orderReference;
 
@@ -174,7 +163,7 @@ export class NpsPaymentProvider implements PaymentProvider {
       const response = await fetch(statusUrl, {
         method: 'POST',
         headers: {
-          'Authorization': this.getBasicAuthHeader(),
+          'Authorization': this.getBasicAuthHeader(merchantName, apiPassword),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({

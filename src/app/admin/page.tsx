@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { getAdminStats } from '@/db/queries/admin';
 import { formatMoney } from '@/data/catalog';
+import { env } from '@/lib/env';
 import {
   Package,
   AlertTriangle,
@@ -16,6 +17,21 @@ import {
 
 export default async function AdminOverviewPage() {
   const stats = await getAdminStats();
+  const npsConfigured = Boolean(
+    env.NPS_ENABLED !== 'false' &&
+      env.NPS_MERCHANT_ID &&
+      env.NPS_MERCHANT_NAME &&
+      env.NPS_API_PASSWORD &&
+      env.NPS_SECRET_KEY &&
+      env.NPS_API_BASE_URL &&
+      env.NPS_GATEWAY_URL
+  );
+  const npsIsSandbox = env.NPS_API_BASE_URL?.includes('sandbox') ?? false;
+  const npsStatusLabel = !npsConfigured
+    ? 'Not Configured'
+    : npsIsSandbox
+      ? 'Sandbox Active'
+      : 'Live Active';
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
@@ -288,14 +304,20 @@ export default async function AdminOverviewPage() {
                 fontWeight: 700,
                 padding: '0.15rem 0.45rem',
                 borderRadius: '4px',
-                background: 'rgba(74, 222, 128, 0.15)',
-                color: '#4ade80',
+                background: !npsConfigured
+                  ? 'rgba(148, 163, 184, 0.15)'
+                  : npsIsSandbox
+                    ? 'rgba(250, 204, 21, 0.15)'
+                    : 'rgba(74, 222, 128, 0.15)',
+                color: !npsConfigured ? '#94a3b8' : npsIsSandbox ? '#facc15' : '#4ade80',
               }}>
-                Sandbox Active
+                {npsStatusLabel}
               </span>
             </div>
             <div style={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.4 }}>
-              Merchant ID: <code style={{ color: '#dfff4f' }}>9669</code> (ddesAPI)<br />
+              Merchant ID: <code style={{ color: '#dfff4f' }}>{env.NPS_MERCHANT_ID || 'Not set'}</code>
+              {env.NPS_MERCHANT_NAME ? ` (${env.NPS_MERCHANT_NAME})` : ''}
+              <br />
               Signature: HMAC-SHA512<br />
               Flow: ProcessId + OnePG Gateway
             </div>

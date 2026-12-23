@@ -26,12 +26,12 @@ export const env = createEnv({
 
     // Nepal Payment Solutions (OnePG / NPX Gateway)
     NPS_ENABLED: z.string().optional().default('true'),
-    NPS_MERCHANT_ID: z.string().optional().default('9669'),
-    NPS_MERCHANT_NAME: z.string().optional().default('ddesAPI'),
-    NPS_API_PASSWORD: z.string().optional().default('Deal@134'),
-    NPS_SECRET_KEY: z.string().optional().default('NR3T1G7wCrCJMRFm4RI30Q'),
-    NPS_API_BASE_URL: z.string().optional().default('https://apisandbox.nepalpayment.com'),
-    NPS_GATEWAY_URL: z.string().optional().default('https://gatewaysandbox.nepalpayment.com/Payment/Index'),
+    NPS_MERCHANT_ID: z.string().optional(),
+    NPS_MERCHANT_NAME: z.string().optional(),
+    NPS_API_PASSWORD: z.string().optional(),
+    NPS_SECRET_KEY: z.string().optional(),
+    NPS_API_BASE_URL: z.string().optional(),
+    NPS_GATEWAY_URL: z.string().optional(),
 
 
     // Transactional Email

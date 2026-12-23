@@ -128,8 +128,8 @@ When switching from UAT to Live production:
    NPS_MERCHANT_NAME="<PRODUCTION_API_USERNAME>"
    NPS_API_PASSWORD="<PRODUCTION_API_PASSWORD>"
    NPS_SECRET_KEY="<PRODUCTION_SECRET_KEY>"
-   NPS_API_BASE_URL="https://api.nepalpayment.com"
-   NPS_GATEWAY_URL="https://gateway.nepalpayment.com/Payment/Index"
+   NPS_API_BASE_URL="https://apigateway.nepalpayment.com"
+   NPS_GATEWAY_URL="https://gateway.nepalpayment.com/payment/index"
    ```
 
 
