@@ -34,10 +34,10 @@ export const PAYMENT_METHODS: PaymentOptionInfo[] = [
   },
   {
     id: 'nps',
-    title: 'Card / Bank Payment (NPS)',
-    badge: 'Nepal Payment Solutions',
-    description: 'Pay using SCT, local bank account, VISA, or Mastercard.',
-    subtext: 'Powered by Nepal Payment Solutions (OnePG). Direct secure card and bank checkout.',
+    title: 'Khalti / Banks / Cards',
+    badge: 'NPS · OnePG',
+    description: 'Pay via Khalti, mobile banking apps, Visa/Mastercard/SCT, or wallets.',
+    subtext: 'Powered by Nepal Payment Solutions (OnePG). Choose your preferred payment mode below.',
     icon: 'credit-card',
     enabled: true,
   },
@@ -84,6 +84,10 @@ export const checkoutFormSchema = z.object({
   paymentMethod: z.enum(['cod', 'esewa', 'nps'] as const, {
     error: 'Please select a payment method.',
   }),
+  npsInstrumentCode: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,32}$/, { message: 'Invalid payment instrument selected.' })
+    .optional(),
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;

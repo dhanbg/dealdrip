@@ -1,0 +1,359 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Check, CreditCard, Landmark, Wallet } from 'lucide-react';
+import {
+  categorizeNpsInstruments,
+  FALLBACK_NPS_INSTRUMENTS,
+  getNpsInstrumentLabel,
+  type NPSInstrument,
+  type NPSInstrumentCategory,
+} from '@/data/npsInstruments';
+
+interface NpsInstrumentPickerProps {
+  selectedCode?: string;
+  onSelect: (code: string, label: string) => void;
+}
+
+function InstrumentLogo({
+  src,
+  alt,
+  fallback,
+  className = 'size-6',
+}: {
+  src?: string;
+  alt: string;
+  fallback: 'wallet' | 'bank' | 'card';
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    const Icon =
+      fallback === 'bank'
+        ? Landmark
+        : fallback === 'card'
+          ? CreditCard
+          : Wallet;
+    return (
+      <span
+        className={`grid ${className} shrink-0 place-items-center rounded-md bg-ink/5 text-ink/70`}
+      >
+        <Icon className="size-3.5" />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`grid ${className} shrink-0 place-items-center overflow-hidden rounded-md bg-white p-0.5 ring-1 ring-ink/10`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        className="h-full w-full object-contain"
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+}
+
+export function NpsInstrumentPicker({
+  selectedCode,
+  onSelect,
+}: NpsInstrumentPickerProps) {
+  const [instruments, setInstruments] = useState<NPSInstrument[]>(
+    FALLBACK_NPS_INSTRUMENTS
+  );
+  const [category, setCategory] = useState<NPSInstrumentCategory>('KHALTI');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/payments/nps/instruments')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (
+          active &&
+          json?.success &&
+          Array.isArray(json.instruments) &&
+          json.instruments.length > 0
+        ) {
+          setInstruments(json.instruments);
+        }
+      })
+      .catch(() => {
+        // Keep initial snapshot if live fetch fails
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const { khalti, cards, banks, other } = useMemo(
+    () => categorizeNpsInstruments(instruments),
+    [instruments]
+  );
+
+  const tabs = useMemo(() => {
+    const list: {
+      id: NPSInstrumentCategory;
+      label: string;
+      count?: number;
+    }[] = [];
+    if (khalti) list.push({ id: 'KHALTI', label: 'Khalti' });
+    if (banks.length > 0)
+      list.push({ id: 'BANKS', label: 'Banks', count: banks.length });
+    if (cards) list.push({ id: 'CARDS', label: 'Cards' });
+    if (other.length > 0)
+      list.push({ id: 'OTHER', label: 'Other', count: other.length });
+    return list;
+  }, [khalti, banks.length, cards, other.length]);
+
+  const activeCategory: NPSInstrumentCategory = tabs.some(
+    (t) => t.id === category
+  )
+    ? category
+    : (tabs[0]?.id ?? 'KHALTI');
+
+  // Ensure a valid instrument code is always selected for the active category
+  useEffect(() => {
+    if (activeCategory === 'KHALTI' && khalti) {
+      if (selectedCode !== khalti.InstrumentCode) {
+        onSelect(khalti.InstrumentCode, 'Khalti');
+      }
+    } else if (activeCategory === 'CARDS' && cards) {
+      if (selectedCode !== cards.InstrumentCode) {
+        onSelect(cards.InstrumentCode, 'Cards');
+      }
+    } else if (activeCategory === 'BANKS' && banks.length > 0) {
+      const match = banks.find((b) => b.InstrumentCode === selectedCode);
+      if (!match) {
+        const first = banks[0];
+        onSelect(first.InstrumentCode, getNpsInstrumentLabel(first));
+      }
+    } else if (activeCategory === 'OTHER' && other.length > 0) {
+      const match = other.find((w) => w.InstrumentCode === selectedCode);
+      if (!match) {
+        const first = other[0];
+        onSelect(first.InstrumentCode, getNpsInstrumentLabel(first));
+      }
+    }
+  }, [activeCategory, khalti, cards, banks, other, selectedCode, onSelect]);
+
+  const handleCategoryChange = (next: NPSInstrumentCategory) => {
+    setCategory(next);
+    if (next === 'KHALTI' && khalti) {
+      onSelect(khalti.InstrumentCode, 'Khalti');
+    } else if (next === 'CARDS' && cards) {
+      onSelect(cards.InstrumentCode, 'Cards');
+    } else if (next === 'BANKS' && banks.length > 0) {
+      const existing = banks.find((b) => b.InstrumentCode === selectedCode);
+      const target = existing ?? banks[0];
+      onSelect(target.InstrumentCode, getNpsInstrumentLabel(target));
+    } else if (next === 'OTHER' && other.length > 0) {
+      const existing = other.find((w) => w.InstrumentCode === selectedCode);
+      const target = existing ?? other[0];
+      onSelect(target.InstrumentCode, getNpsInstrumentLabel(target));
+    }
+  };
+
+  return (
+    <div className="mt-2 rounded-2xl bg-paper p-3 ring-1 ring-ink/10">
+      <div className="label mb-2 text-ink/50">Choose payment mode</div>
+
+      {/* 4-mode category selector (matches Traditional Alley) */}
+      <div
+        className="grid gap-1.5"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(tabs.length, 1)}, minmax(0, 1fr))`,
+        }}
+      >
+        {tabs.map((tab) => {
+          const isSelected = activeCategory === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleCategoryChange(tab.id)}
+              className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-center transition ${
+                isSelected
+                  ? 'bg-ink text-bone ring-2 ring-ink'
+                  : 'bg-bone/70 text-ink ring-1 ring-ink/10 hover:ring-ink/30'
+              }`}
+            >
+              {tab.id === 'KHALTI' && (
+                <InstrumentLogo
+                  src={khalti?.LogoUrl}
+                  alt="Khalti"
+                  fallback="wallet"
+                  className="h-6 w-10"
+                />
+              )}
+              {tab.id === 'BANKS' && (
+                <span
+                  className={`grid h-6 w-6 place-items-center rounded-md ${
+                    isSelected ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
+                  }`}
+                >
+                  <Landmark className="size-3.5" />
+                </span>
+              )}
+              {tab.id === 'CARDS' && (
+                <InstrumentLogo
+                  src={cards?.LogoUrl}
+                  alt="Cards"
+                  fallback="card"
+                  className="h-6 w-10"
+                />
+              )}
+              {tab.id === 'OTHER' && (
+                <span
+                  className={`grid h-6 w-6 place-items-center rounded-md ${
+                    isSelected ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
+                  }`}
+                >
+                  <Wallet className="size-3.5" />
+                </span>
+              )}
+              <span className="text-[11px] font-bold leading-none">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Category detail panel */}
+      <div className="mt-2.5 rounded-xl bg-bone/55 p-2.5 ring-1 ring-ink/10">
+        {activeCategory === 'KHALTI' && khalti && (
+          <div className="flex items-center gap-3">
+            <InstrumentLogo
+              src={khalti.LogoUrl}
+              alt="Khalti"
+              fallback="wallet"
+              className="size-10 p-1"
+            />
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold text-ink">
+                Khalti Digital Wallet
+              </div>
+              <div className="text-[11px] leading-snug text-ink/60">
+                Pay directly with your Khalti account or wallet MPIN.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeCategory === 'CARDS' && cards && (
+          <div className="flex items-center gap-3">
+            <InstrumentLogo
+              src={cards.LogoUrl}
+              alt="Debit & Credit Cards"
+              fallback="card"
+              className="h-9 w-14 p-1"
+            />
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold text-ink">
+                Debit &amp; Credit Cards
+              </div>
+              <div className="text-[11px] leading-snug text-ink/60">
+                Visa, Mastercard, SCT &amp; UnionPay via secure gateway.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeCategory === 'BANKS' && banks.length > 0 && (
+          <div>
+            <div className="mb-2 flex items-center justify-between text-[11px] text-ink/60">
+              <span className="font-semibold text-ink/80">
+                Select mobile banking app
+              </span>
+              <span className="font-mono">{banks.length} banks</span>
+            </div>
+            <div
+              data-lenis-prevent
+              className="grid max-h-[210px] grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain pr-0.5"
+            >
+              {banks.map((bank) => {
+                const isSelected = selectedCode === bank.InstrumentCode;
+                const label = getNpsInstrumentLabel(bank);
+                return (
+                  <button
+                    key={bank.InstrumentCode}
+                    type="button"
+                    onClick={() => onSelect(bank.InstrumentCode, label)}
+                    className={`flex items-center gap-2 rounded-lg p-2 text-left transition ${
+                      isSelected
+                        ? 'bg-ink text-bone ring-2 ring-ink'
+                        : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
+                    }`}
+                  >
+                    <InstrumentLogo
+                      src={bank.LogoUrl}
+                      alt={label}
+                      fallback="bank"
+                      className="size-6"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                      {label}
+                    </span>
+                    {isSelected && (
+                      <Check className="size-3.5 shrink-0 text-volt" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeCategory === 'OTHER' && other.length > 0 && (
+          <div>
+            <div className="mb-2 flex items-center justify-between text-[11px] text-ink/60">
+              <span className="font-semibold text-ink/80">
+                Select digital wallet
+              </span>
+              <span className="font-mono">
+                {other.length} wallet{other.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {other.map((wallet) => {
+                const isSelected = selectedCode === wallet.InstrumentCode;
+                const label = getNpsInstrumentLabel(wallet);
+                return (
+                  <button
+                    key={wallet.InstrumentCode}
+                    type="button"
+                    onClick={() => onSelect(wallet.InstrumentCode, label)}
+                    className={`flex items-center gap-2 rounded-lg p-2 text-left transition ${
+                      isSelected
+                        ? 'bg-ink text-bone ring-2 ring-ink'
+                        : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
+                    }`}
+                  >
+                    <InstrumentLogo
+                      src={wallet.LogoUrl}
+                      alt={label}
+                      fallback="wallet"
+                      className="size-6"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                      {label}
+                    </span>
+                    {isSelected && (
+                      <Check className="size-3.5 shrink-0 text-volt" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

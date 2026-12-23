@@ -40,6 +40,7 @@ export async function initiatePaymentForOrder(params: {
   method: PaymentMethod;
   callbackBaseUrl: string;
   metaAttribution?: MetaCapiAttribution;
+  npsInstrumentCode?: string;
 }): Promise<PaymentInitiationResult> {
   const order = await db.query.orders.findFirst({
     where: eq(schema.orders.orderReference, params.orderReference),
@@ -75,6 +76,8 @@ export async function initiatePaymentForOrder(params: {
   }
 
   const provider = getProvider(params.method);
+  const instrumentCode =
+    params.method === 'nps' ? params.npsInstrumentCode?.trim() || undefined : undefined;
   const result = await provider.initiatePayment({
     orderId: order.id,
     orderReference: order.orderReference,
@@ -83,6 +86,7 @@ export async function initiatePaymentForOrder(params: {
     customerEmail: order.customerEmail,
     customerPhone: order.customerPhone,
     callbackBaseUrl: params.callbackBaseUrl,
+    instrumentCode,
   });
 
   // Record payment attempt in payments table
@@ -98,6 +102,7 @@ export async function initiatePaymentForOrder(params: {
         orderReference: order.orderReference,
         initiatedAt: new Date().toISOString(),
         formAction: result.formAction,
+        ...(instrumentCode ? { npsInstrumentCode: instrumentCode } : {}),
         ...(params.metaAttribution ? { metaAttribution: params.metaAttribution } : {}),
       },
     });

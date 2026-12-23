@@ -16,6 +16,7 @@ export interface PaymentInitiationParams {
   customerEmail: string;
   customerPhone: string;
   callbackBaseUrl: string;
+  instrumentCode?: string;
 }
 
 export interface PaymentInitiationResult {

@@ -32,6 +32,7 @@ export interface SubmitOrderPayload {
     deliveryInstructions?: string;
   };
   paymentMethod: 'cod' | 'esewa' | 'nps';
+  npsInstrumentCode?: string;
   items: CartInputItem[];
   notes?: string;
 }
@@ -140,6 +141,10 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
         method: payload.paymentMethod,
         callbackBaseUrl,
         metaAttribution,
+        npsInstrumentCode:
+          payload.paymentMethod === 'nps'
+            ? payload.npsInstrumentCode?.trim() || undefined
+            : undefined,
       });
 
       if (!paymentInit.success) {

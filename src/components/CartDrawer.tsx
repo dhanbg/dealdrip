@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import { useForm } from 'react-hook-form';
@@ -45,6 +45,7 @@ import {
 } from '@/lib/meta-pixel';
 import { scrollToId } from '@/lib/scroll';
 import { EASE, Roll } from './ui';
+import { NpsInstrumentPicker } from './NpsInstrumentPicker';
 
 interface SavedAddress {
   id: string;
@@ -490,6 +491,7 @@ function CheckoutStep() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [npsLabel, setNpsLabel] = useState<string>('Khalti');
   const trackedCheckoutRef = useRef(false);
 
   useEffect(() => {
@@ -529,8 +531,17 @@ function CheckoutStep() {
       streetLandmark: '',
       deliveryInstructions: '',
       paymentMethod: 'cod',
+      npsInstrumentCode: 'KHALTIG',
     },
   });
+
+  const handleSelectNpsInstrument = useCallback(
+    (code: string, label: string) => {
+      setValue('npsInstrumentCode', code);
+      setNpsLabel(label);
+    },
+    [setValue]
+  );
 
   useEffect(() => {
     if (!session?.user) return;
@@ -549,6 +560,7 @@ function CheckoutStep() {
 
   const selectedProvinceId = watch('province');
   const selectedPaymentMethod = watch('paymentMethod');
+  const selectedNpsInstrumentCode = watch('npsInstrumentCode');
   const currentProvince =
     NEPAL_PROVINCES.find((p) => p.id === selectedProvinceId) ||
     NEPAL_PROVINCES[2];
@@ -594,6 +606,8 @@ function CheckoutStep() {
           deliveryInstructions: data.deliveryInstructions || undefined,
         },
         paymentMethod: data.paymentMethod,
+        npsInstrumentCode:
+          data.paymentMethod === 'nps' ? data.npsInstrumentCode : undefined,
         items: cartItems.map((item) => ({
           productId: item.productId,
           variantId: item.variantId,
@@ -895,51 +909,58 @@ function CheckoutStep() {
                       ? Wallet
                       : CreditCard;
                 return (
-                  <label
-                    key={m.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition ${
-                      active
-                        ? 'bg-ink text-bone ring-2 ring-ink'
-                        : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      value={m.id}
-                      {...register('paymentMethod')}
-                      className="sr-only"
-                    />
-                    <span
-                      className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${
-                        active ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
+                  <div key={m.id}>
+                    <label
+                      className={`flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition ${
+                        active
+                          ? 'bg-ink text-bone ring-2 ring-ink'
+                          : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
                       }`}
                     >
-                      <Icon className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] font-bold">{m.title}</span>
-                        {m.badge && (
-                          <span
-                            className={`label rounded-full px-2 py-0.5 text-[9px] ${
-                              active
-                                ? 'bg-bone/15 text-volt'
-                                : 'bg-ink/5 text-ink/60'
-                            }`}
-                          >
-                            {m.badge}
-                          </span>
-                        )}
-                      </div>
-                      <p
-                        className={`mt-0.5 text-[12px] leading-snug ${
-                          active ? 'text-bone/70' : 'text-ink/60'
+                      <input
+                        type="radio"
+                        value={m.id}
+                        {...register('paymentMethod')}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${
+                          active ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
                         }`}
                       >
-                        {m.description}
-                      </p>
-                    </div>
-                  </label>
+                        <Icon className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-bold">{m.title}</span>
+                          {m.badge && (
+                            <span
+                              className={`label rounded-full px-2 py-0.5 text-[9px] ${
+                                active
+                                  ? 'bg-bone/15 text-volt'
+                                  : 'bg-ink/5 text-ink/60'
+                              }`}
+                            >
+                              {m.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`mt-0.5 text-[12px] leading-snug ${
+                            active ? 'text-bone/70' : 'text-ink/60'
+                          }`}
+                        >
+                          {m.description}
+                        </p>
+                      </div>
+                    </label>
+                    {m.id === 'nps' && active && (
+                      <NpsInstrumentPicker
+                        selectedCode={selectedNpsInstrumentCode}
+                        onSelect={handleSelectNpsInstrument}
+                      />
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -972,7 +993,7 @@ function CheckoutStep() {
           ) : (
             <>
               <Lock className="size-4" /> Pay {money(subtotal)} via{' '}
-              {selectedPaymentMethod === 'esewa' ? 'eSewa' : 'NPS'}
+              {selectedPaymentMethod === 'esewa' ? 'eSewa' : npsLabel}
             </>
           )}
         </button>

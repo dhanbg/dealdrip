@@ -7,6 +7,13 @@ import {
   PaymentVerificationParams,
   PaymentVerificationResult,
 } from '../types';
+import {
+  FALLBACK_NPS_INSTRUMENTS,
+  type NPSInstrument,
+} from '@/data/npsInstruments';
+
+const INSTRUMENTS_CACHE_TTL_MS = 60 * 60 * 1000;
+let cachedInstruments: { data: NPSInstrument[]; expiresAt: number } | null = null;
 
 /**
  * Nepal Payment Solutions (NPS / OnePG Gateway) Provider Implementation
@@ -58,7 +65,74 @@ export class NpsPaymentProvider implements PaymentProvider {
   generateSignature(message: string, secretKey: string): string {
     const hmac = crypto.createHmac('sha512', secretKey);
     hmac.update(message, 'utf8');
-    return hmac.digest('hex');
+    return hmac.digest('hex').toLowerCase();
+  }
+
+  /**
+   * Generates gateway redirect form signature from alphabetically sorted non-empty fields
+   */
+  private generateGatewaySignature(
+    fields: Record<string, string>,
+    secretKey: string
+  ): string {
+    const sortedKeys = Object.keys(fields).sort();
+    const concatenatedValues = sortedKeys.map((key) => fields[key]).join('');
+    return this.generateSignature(concatenatedValues, secretKey);
+  }
+
+  /**
+   * Fetches active payment instruments from NPS OnePG (cached for 1 hour)
+   */
+  async getPaymentInstruments(): Promise<{
+    instruments: NPSInstrument[];
+    source: 'live' | 'cache' | 'fallback';
+  }> {
+    if (cachedInstruments && Date.now() < cachedInstruments.expiresAt) {
+      return { instruments: cachedInstruments.data, source: 'cache' };
+    }
+
+    try {
+      const { merchantId, merchantName, apiPassword, secretKey, baseUrl } =
+        this.getConfig();
+      const signature = this.generateSignature(
+        `${merchantId}${merchantName}`,
+        secretKey
+      );
+
+      const response = await fetch(`${baseUrl}/GetPaymentInstrumentDetails`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.getBasicAuthHeader(merchantName, apiPassword),
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          MerchantId: merchantId,
+          MerchantName: merchantName,
+          Signature: signature,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!response.ok) {
+        throw new Error(`NPS GetPaymentInstrumentDetails HTTP ${response.status}`);
+      }
+
+      const resData = await response.json();
+      if (resData.code !== '0' || !Array.isArray(resData.data) || resData.data.length === 0) {
+        throw new Error(resData.message || 'Empty NPS instrument list');
+      }
+
+      const instruments = resData.data as NPSInstrument[];
+      cachedInstruments = {
+        data: instruments,
+        expiresAt: Date.now() + INSTRUMENTS_CACHE_TTL_MS,
+      };
+      return { instruments, source: 'live' };
+    } catch (err) {
+      console.warn('NPS getPaymentInstruments falling back to snapshot:', err);
+      return { instruments: FALLBACK_NPS_INSTRUMENTS, source: 'fallback' };
+    }
   }
 
   /**
@@ -69,8 +143,10 @@ export class NpsPaymentProvider implements PaymentProvider {
       const { merchantId, merchantName, apiPassword, secretKey, baseUrl, gatewayUrl } =
         this.getConfig();
 
-      const amountStr = String(params.amount);
+      const amountStr = Number(params.amount).toFixed(2);
       const merchantTxnId = params.orderReference;
+      const instrumentCode = params.instrumentCode?.trim() || undefined;
+      const transactionRemarks = `Deal Drip Store Order ${params.orderReference}`;
 
       // Signature: sorted keys (Amount, MerchantId, MerchantName, MerchantTxnId)
       const messageToSign = `${amountStr}${merchantId}${merchantName}${merchantTxnId}`;
@@ -113,14 +189,32 @@ export class NpsPaymentProvider implements PaymentProvider {
 
       // Form submission parameters for redirect to OnePG gateway
       const responseUrl = `${params.callbackBaseUrl}/api/payments/nps/response`;
+      const signedFields: Record<string, string> = {
+        Amount: amountStr,
+        MerchantId: merchantId,
+        MerchantName: merchantName,
+        MerchantTxnId: merchantTxnId,
+        ProcessId: processId,
+        TransactionRemarks: transactionRemarks,
+      };
+      if (instrumentCode) {
+        signedFields.InstrumentCode = instrumentCode;
+      }
+
+      const gatewaySignature = this.generateGatewaySignature(
+        signedFields,
+        secretKey
+      );
+
       const formData: Record<string, string> = {
         MerchantId: merchantId,
         MerchantName: merchantName,
         Amount: amountStr,
         MerchantTxnId: merchantTxnId,
         ProcessId: processId,
-        InstrumentCode: '',
-        TransactionRemarks: `Deal Drip Store Order ${params.orderReference}`,
+        ...(instrumentCode ? { InstrumentCode: instrumentCode } : {}),
+        TransactionRemarks: transactionRemarks,
+        Signature: gatewaySignature,
         ResponseUrl: responseUrl,
       };
 

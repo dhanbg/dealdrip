@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 export async function initiatePaymentAction(params: {
   orderReference: string;
   method: PaymentMethod;
+  npsInstrumentCode?: string;
 }) {
   try {
     const headersList = await headers();
@@ -30,6 +31,7 @@ export async function initiatePaymentAction(params: {
       method: params.method,
       callbackBaseUrl,
       metaAttribution: extractMetaAttribution(headersList),
+      npsInstrumentCode: params.npsInstrumentCode,
     });
 
     return result;
