@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -276,6 +275,7 @@ export function Newsletter() {
 export function Footer() {
   const setFilter = useShop((s) => s.setFilter);
   const openAuth = useShop((s) => s.openAuth);
+  const openCart = useShop((s) => s.openCart);
   const setAccountMenu = useShop((s) => s.setAccountMenu);
   const setMenu = useShop((s) => s.setMenu);
   const { data: session } = authClient.useSession();
@@ -317,9 +317,13 @@ export function Footer() {
               </button>
             </li>
             <li>
-              <Link href="/cart" className="hover:text-volt">
-                Shopping cart
-              </Link>
+              <button
+                type="button"
+                onClick={() => openCart('bag')}
+                className="hover:text-volt"
+              >
+                Shopping bag
+              </button>
             </li>
             <li>
               <button

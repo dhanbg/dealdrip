@@ -29,6 +29,7 @@ export function MenuOverlay() {
   const setMenu = useShop((s) => s.setMenu);
   const setFilter = useShop((s) => s.setFilter);
   const openAuth = useShop((s) => s.openAuth);
+  const openCart = useShop((s) => s.openCart);
   const close = useCallback(() => setMenu(false), [setMenu]);
   useScrollLock(open);
   useEscape(open, close);
@@ -220,14 +221,14 @@ export function MenuOverlay() {
                   </button>
                 )}
 
-                <Link
-                  href="/cart"
-                  onClick={close}
+                <button
+                  type="button"
+                  onClick={() => openCart('bag')}
                   className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
                 >
                   <ShoppingBag className="size-4" />
-                  <span>Full Cart</span>
-                </Link>
+                  <span>Open Bag</span>
+                </button>
 
                 {isAdmin && (
                   <Link

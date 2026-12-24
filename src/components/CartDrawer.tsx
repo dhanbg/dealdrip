@@ -207,7 +207,6 @@ function BagStep() {
   const increment = useCartStore((s) => s.incrementQuantity);
   const decrement = useCartStore((s) => s.decrementQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
-  const closeDrawer = useCartStore((s) => s.closeDrawer);
 
   const cartItems = useMemo(
     () => (isHydrated ? Object.values(itemsMap) : []),
@@ -468,18 +467,9 @@ function BagStep() {
             </span>
           </span>
         </button>
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <p className="label flex items-center gap-1.5 text-ink/45">
-            <Lock className="size-3" /> eSewa · NPS · COD
-          </p>
-          <Link
-            href="/cart"
-            onClick={closeDrawer}
-            className="label underline decoration-ink/30 underline-offset-4 hover:text-ink"
-          >
-            View full cart
-          </Link>
-        </div>
+        <p className="label mt-3 flex items-center justify-center gap-1.5 text-ink/45">
+          <Lock className="size-3" /> eSewa · NPS · COD
+        </p>
       </div>
     </>
   );
