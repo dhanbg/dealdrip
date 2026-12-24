@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signUp } from '@/lib/auth-client';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { toast } from 'sonner';
 import { ArrowLeft } from 'lucide-react';
 
@@ -70,6 +71,25 @@ export default function RegisterPage() {
             <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 4 }}>
               Register for faster checkout, order tracking, and saved Nepal delivery addresses.
             </p>
+          </div>
+
+          <GoogleSignInButton callbackURL="/account" errorCallbackURL="/register" disabled={loading} />
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              margin: '20px 0',
+              fontSize: 12,
+              color: 'var(--text-muted)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+            }}
+          >
+            <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+            <span>or</span>
+            <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

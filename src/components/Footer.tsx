@@ -146,13 +146,9 @@ export function Footer() {
                 </button>
               </li>
               <li>
-                <button
-                  type="button"
-                  className="footer-policy-btn"
-                  onClick={() => setActiveModal('privacy')}
-                >
-                  Privacy & Terms
-                </button>
+                <Link href="/privacy" className="footer-policy-btn">
+                  Privacy &amp; Terms
+                </Link>
               </li>
               <li>
                 <button
