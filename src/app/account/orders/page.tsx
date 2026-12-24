@@ -28,9 +28,9 @@ export default async function AccountOrdersPage() {
             <img src="/assets/logo.png" alt="" className="brand-logo" width="28" height="28" />
             <span>DEAL DRIP</span>
           </Link>
-          <Link href="/account" className="checkout-back-link">
+          <Link href="/" className="checkout-back-link">
             <ArrowLeft size={16} />
-            <span>Back to Account</span>
+            <span>Return to Store</span>
           </Link>
         </div>
       </header>

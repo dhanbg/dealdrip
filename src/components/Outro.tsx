@@ -13,6 +13,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { categories } from '@/data/products';
+import { authClient } from '@/lib/auth-client';
 import { useShop } from '@/store/shop';
 import { scrollToId } from '@/lib/scroll';
 import { EASE, Logo, SectionLabel, Sparkle } from './ui';
@@ -274,6 +275,10 @@ export function Newsletter() {
 
 export function Footer() {
   const setFilter = useShop((s) => s.setFilter);
+  const openAuth = useShop((s) => s.openAuth);
+  const setAccountMenu = useShop((s) => s.setAccountMenu);
+  const setMenu = useShop((s) => s.setMenu);
+  const { data: session } = authClient.useSession();
   return (
     <footer className="overflow-hidden bg-ink text-bone">
       <div className="mx-auto grid max-w-[1440px] gap-10 px-5 pb-8 pt-16 lg:grid-cols-4 lg:px-10 lg:pt-24">
@@ -317,9 +322,21 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/account" className="hover:text-volt">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!session?.user) {
+                    openAuth('login');
+                  } else if (typeof window !== 'undefined' && window.innerWidth < 640) {
+                    setMenu(true);
+                  } else {
+                    setAccountMenu(true);
+                  }
+                }}
+                className="hover:text-volt"
+              >
                 My account
-              </Link>
+              </button>
             </li>
           </ul>
         </div>

@@ -8,7 +8,7 @@ import { useShop } from '@/store/shop';
 import { selectCartTotalCount, useCartStore } from '@/store/useCartStore';
 import { scrollToId } from '@/lib/scroll';
 import { Logo } from './ui';
-import { UserAvatar } from './UserAvatar';
+import { AccountMenu } from './AccountMenu';
 
 const NAV = [
   { id: 'shop', label: 'Shop all' },
@@ -27,9 +27,8 @@ export function Header() {
   const openAuth = useShop((s) => s.openAuth);
 
   const { data: session } = authClient.useSession();
-  const isAdmin =
-    (session?.user as { role?: string } | undefined)?.role === 'admin';
-  const firstName = session?.user?.name?.split(' ')[0];
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const isAdmin = userRole === 'admin';
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
@@ -74,21 +73,14 @@ export function Header() {
           )}
 
           {session?.user ? (
-            <Link
-              href="/account"
-              className="hidden h-11 items-center gap-2 rounded-full bg-paper/80 pl-1.5 pr-3.5 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-ink/5 backdrop-blur-xl transition hover:bg-ink hover:text-bone sm:inline-flex"
-              aria-label="Customer account"
-            >
-              <UserAvatar
-                src={session.user.image}
-                name={session.user.name}
-                email={session.user.email}
-                size={30}
-              />
-              <span className="label max-w-[84px] truncate">
-                {firstName || 'Account'}
-              </span>
-            </Link>
+            <AccountMenu
+              user={{
+                name: session.user.name,
+                email: session.user.email,
+                image: session.user.image,
+                role: userRole,
+              }}
+            />
           ) : (
             <button
               type="button"

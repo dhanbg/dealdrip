@@ -72,22 +72,6 @@ export default async function AdminLayout({
             >
               Back to Store
             </Link>
-            <Link
-              href="/account"
-              className="button"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '0.65rem 1.25rem',
-                borderRadius: '8px',
-                fontSize: '0.9rem',
-                background: '#20242c',
-                color: '#fff',
-                textDecoration: 'none',
-              }}
-            >
-              Customer Account
-            </Link>
           </div>
         </div>
       </div>

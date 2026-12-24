@@ -43,6 +43,7 @@ type ShopState = {
   cartStep: CartStep;
   lastOrder: LastOrderInfo | null;
   menuOpen: boolean;
+  accountMenuOpen: boolean;
   authOpen: boolean;
   authMode: AuthMode;
   authCallbackURL: string | null;
@@ -67,6 +68,7 @@ type ShopState = {
   setCartStep: (step: CartStep) => void;
   setLastOrder: (order: LastOrderInfo | null) => void;
   setMenu: (open: boolean) => void;
+  setAccountMenu: (open: boolean) => void;
   openAuth: (mode?: AuthMode, callbackURL?: string | null) => void;
   setAuthMode: (mode: AuthMode) => void;
   closeAuth: () => void;
@@ -99,6 +101,7 @@ export const useShop = create<ShopState>()(
       cartStep: 'bag',
       lastOrder: null,
       menuOpen: false,
+      accountMenuOpen: false,
       authOpen: false,
       authMode: 'login',
       authCallbackURL: null,
@@ -182,6 +185,7 @@ export const useShop = create<ShopState>()(
           pdp: product.slug,
           pdpVariant: nextVariant,
           menuOpen: false,
+          accountMenuOpen: false,
         });
       },
 
@@ -200,7 +204,7 @@ export const useShop = create<ShopState>()(
         useCartStore.getState().openDrawer();
         const nextStep =
           step ?? (get().cartStep === 'success' ? 'bag' : get().cartStep);
-        set({ menuOpen: false, cartStep: nextStep });
+        set({ menuOpen: false, accountMenuOpen: false, cartStep: nextStep });
       },
 
       closeCart: () => {
@@ -217,9 +221,16 @@ export const useShop = create<ShopState>()(
       setCartStep: (cartStep) => set({ cartStep }),
       setLastOrder: (lastOrder) => set({ lastOrder }),
 
-      setMenu: (open) => set({ menuOpen: open }),
+      setMenu: (open) => set({ menuOpen: open, ...(open ? { accountMenuOpen: false } : {}) }),
+      setAccountMenu: (accountMenuOpen) => set({ accountMenuOpen }),
       openAuth: (mode = 'login', callbackURL = null) =>
-        set({ authOpen: true, authMode: mode, authCallbackURL: callbackURL, menuOpen: false }),
+        set({
+          authOpen: true,
+          authMode: mode,
+          authCallbackURL: callbackURL,
+          menuOpen: false,
+          accountMenuOpen: false,
+        }),
       setAuthMode: (authMode) => set({ authMode }),
       closeAuth: () => set({ authOpen: false, authCallbackURL: null }),
       setFilter: (filter) => set({ filter }),

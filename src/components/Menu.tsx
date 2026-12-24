@@ -1,10 +1,21 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Shield, ShoppingBag, User, X } from 'lucide-react';
-import { authClient } from '@/lib/auth-client';
+import {
+  ArrowUpRight,
+  LogOut,
+  MapPin,
+  Package,
+  Shield,
+  ShoppingBag,
+  User,
+  X,
+} from 'lucide-react';
+import { authClient, signOut } from '@/lib/auth-client';
+import { toast } from 'sonner';
 import { type Category } from '@/data/products';
 import { useShop } from '@/store/shop';
 import { scrollToId } from '@/lib/scroll';
@@ -22,9 +33,27 @@ export function MenuOverlay() {
   useScrollLock(open);
   useEscape(open, close);
 
+  const router = useRouter();
+  const pathname = usePathname() || '/';
+  const [accountExpanded, setAccountExpanded] = useState(false);
   const { data: session } = authClient.useSession();
   const isAdmin =
     (session?.user as { role?: string } | undefined)?.role === 'admin';
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast.info('Signed out of Deal Drip.');
+      setAccountExpanded(false);
+      close();
+      if (pathname.startsWith('/account') || pathname.startsWith('/admin')) {
+        router.push('/');
+      }
+      router.refresh();
+    } catch {
+      toast.error('Failed to sign out.');
+    }
+  };
 
   const links: {
     label: string;
@@ -108,54 +137,109 @@ export function MenuOverlay() {
               </motion.button>
             ))}
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              {session?.user ? (
+            <div className="mt-6 flex flex-col gap-3">
+              {session?.user && accountExpanded && (
+                <div className="flex flex-col gap-1 rounded-[22px] bg-bone/8 p-3 ring-1 ring-bone/12">
+                  <div className="flex items-center gap-3 pb-2.5 border-b border-bone/10">
+                    <UserAvatar
+                      src={session.user.image}
+                      name={session.user.name}
+                      email={session.user.email}
+                      size={40}
+                      className="ring-bone/20"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate text-[14px] font-bold text-bone">
+                        {session.user.name || 'Customer'}
+                      </div>
+                      <div className="truncate text-[12px] text-bone/60">
+                        {session.user.email}
+                      </div>
+                    </div>
+                  </div>
+                  <Link
+                    href="/account/orders"
+                    onClick={() => {
+                      setAccountExpanded(false);
+                      close();
+                    }}
+                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-bone transition hover:bg-bone/10"
+                  >
+                    <Package className="size-4 opacity-75" />
+                    <span>My Orders</span>
+                  </Link>
+                  <Link
+                    href="/account/addresses"
+                    onClick={() => {
+                      setAccountExpanded(false);
+                      close();
+                    }}
+                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] font-medium text-bone transition hover:bg-bone/10"
+                  >
+                    <MapPin className="size-4 opacity-75" />
+                    <span>Saved Addresses</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[14px] font-semibold text-ember transition hover:bg-bone/10"
+                  >
+                    <LogOut className="size-4" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {session?.user ? (
+                  <button
+                    type="button"
+                    onClick={() => setAccountExpanded((v) => !v)}
+                    aria-expanded={accountExpanded}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 pl-1.5 pr-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
+                  >
+                    <UserAvatar
+                      src={session.user.image}
+                      name={session.user.name}
+                      email={session.user.email}
+                      size={30}
+                      className="ring-bone/20"
+                    />
+                    <span>
+                      {session.user.name?.split(' ')[0] || 'Account'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openAuth('login')}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
+                  >
+                    <User className="size-4" />
+                    <span>Sign in / Register</span>
+                  </button>
+                )}
+
                 <Link
-                  href="/account"
+                  href="/cart"
                   onClick={close}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 pl-1.5 pr-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
-                >
-                  <UserAvatar
-                    src={session.user.image}
-                    name={session.user.name}
-                    email={session.user.email}
-                    size={30}
-                    className="ring-bone/20"
-                  />
-                  <span>
-                    {session.user.name?.split(' ')[0] || 'Account'}
-                  </span>
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => openAuth('login')}
                   className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
                 >
-                  <User className="size-4" />
-                  <span>Sign in / Register</span>
-                </button>
-              )}
-
-              <Link
-                href="/cart"
-                onClick={close}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
-              >
-                <ShoppingBag className="size-4" />
-                <span>Full Cart</span>
-              </Link>
-
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={close}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-volt px-4 text-[13px] font-semibold text-ink"
-                >
-                  <Shield className="size-4" />
-                  <span>Admin Panel</span>
+                  <ShoppingBag className="size-4" />
+                  <span>Full Cart</span>
                 </Link>
-              )}
+
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    onClick={close}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-volt px-4 text-[13px] font-semibold text-ink"
+                  >
+                    <Shield className="size-4" />
+                    <span>Admin Panel</span>
+                  </Link>
+                )}
+              </div>
             </div>
           </nav>
           <div className="label flex flex-wrap gap-x-6 gap-y-2 px-5 pb-safe pt-6 text-bone/50">
