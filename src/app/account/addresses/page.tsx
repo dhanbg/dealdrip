@@ -13,7 +13,7 @@ export default async function AccountAddressesPage() {
   });
 
   if (!session?.user) {
-    redirect('/login');
+    redirect('/?auth=login&next=/account/addresses');
   }
 
   const user = session.user as any;

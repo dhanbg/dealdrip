@@ -33,6 +33,8 @@ export type LastOrderInfo = {
   email: string;
 };
 
+export type AuthMode = 'login' | 'register';
+
 type ShopState = {
   products: Product[];
   wishlist: string[];
@@ -41,6 +43,9 @@ type ShopState = {
   cartStep: CartStep;
   lastOrder: LastOrderInfo | null;
   menuOpen: boolean;
+  authOpen: boolean;
+  authMode: AuthMode;
+  authCallbackURL: string | null;
   toasts: ToastItem[];
   flights: Flight[];
   filter: Category | 'all';
@@ -62,6 +67,9 @@ type ShopState = {
   setCartStep: (step: CartStep) => void;
   setLastOrder: (order: LastOrderInfo | null) => void;
   setMenu: (open: boolean) => void;
+  openAuth: (mode?: AuthMode, callbackURL?: string | null) => void;
+  setAuthMode: (mode: AuthMode) => void;
+  closeAuth: () => void;
   setFilter: (f: Category | 'all') => void;
   dismissToast: (id: number) => void;
   landFlight: (id: number) => void;
@@ -91,6 +99,9 @@ export const useShop = create<ShopState>()(
       cartStep: 'bag',
       lastOrder: null,
       menuOpen: false,
+      authOpen: false,
+      authMode: 'login',
+      authCallbackURL: null,
       toasts: [],
       flights: [],
       filter: 'all',
@@ -207,6 +218,10 @@ export const useShop = create<ShopState>()(
       setLastOrder: (lastOrder) => set({ lastOrder }),
 
       setMenu: (open) => set({ menuOpen: open }),
+      openAuth: (mode = 'login', callbackURL = null) =>
+        set({ authOpen: true, authMode: mode, authCallbackURL: callbackURL, menuOpen: false }),
+      setAuthMode: (authMode) => set({ authMode }),
+      closeAuth: () => set({ authOpen: false, authCallbackURL: null }),
       setFilter: (filter) => set({ filter }),
       dismissToast: (id) =>
         set({ toasts: get().toasts.filter((t) => t.id !== id) }),

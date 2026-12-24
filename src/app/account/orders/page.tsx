@@ -13,7 +13,7 @@ export default async function AccountOrdersPage() {
   });
 
   if (!session?.user) {
-    redirect('/login');
+    redirect('/?auth=login&next=/account/orders');
   }
 
   const user = session.user as any;

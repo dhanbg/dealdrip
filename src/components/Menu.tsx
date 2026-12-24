@@ -10,12 +10,14 @@ import { useShop } from '@/store/shop';
 import { scrollToId } from '@/lib/scroll';
 import { useEscape, useScrollLock } from '@/lib/hooks';
 import { EASE, Logo } from './ui';
+import { UserAvatar } from './UserAvatar';
 
 export function MenuOverlay() {
   const open = useShop((s) => s.menuOpen);
   const products = useShop((s) => s.products);
   const setMenu = useShop((s) => s.setMenu);
   const setFilter = useShop((s) => s.setFilter);
+  const openAuth = useShop((s) => s.openAuth);
   const close = useCallback(() => setMenu(false), [setMenu]);
   useScrollLock(open);
   useEscape(open, close);
@@ -107,18 +109,33 @@ export function MenuOverlay() {
             ))}
 
             <div className="mt-6 flex flex-wrap gap-2">
-              <Link
-                href={session?.user ? '/account' : '/login'}
-                onClick={close}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
-              >
-                <User className="size-4" />
-                <span>
-                  {session?.user
-                    ? `Account (${session.user.name?.split(' ')[0] || 'Profile'})`
-                    : 'Sign in / Register'}
-                </span>
-              </Link>
+              {session?.user ? (
+                <Link
+                  href="/account"
+                  onClick={close}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 pl-1.5 pr-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
+                >
+                  <UserAvatar
+                    src={session.user.image}
+                    name={session.user.name}
+                    email={session.user.email}
+                    size={30}
+                    className="ring-bone/20"
+                  />
+                  <span>
+                    {session.user.name?.split(' ')[0] || 'Account'}
+                  </span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openAuth('login')}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-bone/10 px-4 text-[13px] font-semibold text-bone transition hover:bg-volt hover:text-ink"
+                >
+                  <User className="size-4" />
+                  <span>Sign in / Register</span>
+                </button>
+              )}
 
               <Link
                 href="/cart"

@@ -15,6 +15,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { SignOutButton } from './SignOutButton';
+import { UserAvatar } from '@/components/UserAvatar';
 
 export default async function AccountPage() {
   const session = await auth.api.getSession({
@@ -22,7 +23,7 @@ export default async function AccountPage() {
   });
 
   if (!session?.user) {
-    redirect('/login');
+    redirect('/?auth=login&next=/account');
   }
 
   const user = session.user as any;
@@ -54,14 +55,23 @@ export default async function AccountPage() {
 
       <main className="cart-page-container">
         <div className="cart-page-heading">
-          <div className="cart-heading-title-group">
-            <span className="eyebrow">CUSTOMER PORTAL</span>
-            <h1>
-              Welcome, {user.name}
-            </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 4 }}>
-              {user.email} · {isAdmin ? 'Administrator' : 'Customer Account'}
-            </p>
+          <div className="cart-heading-title-group" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <UserAvatar
+              src={user.image}
+              name={user.name}
+              email={user.email}
+              size={56}
+              className="ring-2 ring-white/15"
+            />
+            <div>
+              <span className="eyebrow">CUSTOMER PORTAL</span>
+              <h1>
+                Welcome, {user.name}
+              </h1>
+              <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 4 }}>
+                {user.email} · {isAdmin ? 'Administrator' : 'Customer Account'}
+              </p>
+            </div>
           </div>
 
           <SignOutButton />

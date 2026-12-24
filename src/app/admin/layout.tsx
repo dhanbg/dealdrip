@@ -15,6 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { SignOutButton } from '@/app/account/SignOutButton';
+import { UserAvatar } from '@/components/UserAvatar';
 
 export default async function AdminLayout({
   children,
@@ -26,7 +27,7 @@ export default async function AdminLayout({
   });
 
   if (!session?.user) {
-    redirect('/login?callbackUrl=/admin');
+    redirect('/?auth=login&next=/admin');
   }
 
   // Server-side authorization barrier: customer cannot enter admin
@@ -241,8 +242,20 @@ export default async function AdminLayout({
 
         {/* Footer actions */}
         <div style={{ borderTop: '1px solid #1e222b', paddingTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ padding: '0 0.5rem', fontSize: '0.8rem', color: '#64748b' }}>
-            Logged in as <strong style={{ color: '#cbd5e1' }}>{session.user.name || session.user.email}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0 0.5rem' }}>
+            <UserAvatar
+              src={session.user.image}
+              name={session.user.name}
+              email={session.user.email}
+              size={32}
+              className="ring-white/15"
+            />
+            <div style={{ fontSize: '0.8rem', color: '#64748b', minWidth: 0 }}>
+              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <strong style={{ color: '#cbd5e1' }}>{session.user.name || session.user.email}</strong>
+              </div>
+              <div style={{ fontSize: '0.72rem' }}>Admin</div>
+            </div>
           </div>
 
           <Link

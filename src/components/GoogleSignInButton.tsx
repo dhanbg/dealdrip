@@ -11,8 +11,8 @@ interface GoogleSignInButtonProps {
 }
 
 export function GoogleSignInButton({
-  callbackURL = '/account',
-  errorCallbackURL = '/login',
+  callbackURL = '/',
+  errorCallbackURL = '/?auth=login',
   disabled = false,
 }: GoogleSignInButtonProps) {
   const [loading, setLoading] = useState(false);
@@ -52,15 +52,7 @@ export function GoogleSignInButton({
       type="button"
       onClick={handleGoogleSignIn}
       disabled={disabled || loading}
-      className="button button-outline"
-      style={{
-        width: '100%',
-        minHeight: 48,
-        padding: '12px 18px',
-        fontSize: 14,
-        cursor: disabled || loading ? 'not-allowed' : 'pointer',
-        opacity: disabled || loading ? 0.6 : 1,
-      }}
+      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full bg-paper px-5 text-[14px] font-semibold tracking-tight text-ink ring-1 ring-ink/15 transition duration-200 hover:bg-white hover:ring-ink/35 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
     >
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
         <path

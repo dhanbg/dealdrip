@@ -11,6 +11,7 @@ import { StoreProvider } from '@/context/StoreContext';
 import { Toaster } from 'sonner';
 import { WebMCPBridge } from '@/components/WebMCPBridge';
 import { MetaPixel } from '@/components/MetaPixel';
+import { AuthModal } from '@/components/AuthModal';
 
 const archivo = Archivo({
   subsets: ['latin'],
@@ -79,6 +80,7 @@ export default function RootLayout({
         <MetaPixel />
         <StoreProvider>
           {children}
+          <AuthModal />
           <WebMCPBridge />
           <Toaster richColors position="top-right" closeButton theme="dark" />
         </StoreProvider>
