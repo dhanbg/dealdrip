@@ -58,21 +58,13 @@ export const checkoutFormSchema = z.object({
   email: z
     .string()
     .email({ message: 'Please enter a valid email address for order notifications.' }),
-  province: z
-    .string()
-    .min(1, { message: 'Please select your delivery province.' }),
-  district: z
-    .string()
-    .min(1, { message: 'Please specify your district.' }),
-  municipality: z
-    .string()
-    .min(2, { message: 'Please specify your municipality, rural municipality, or metropolitan city.' }),
-  ward: z
-    .string()
-    .min(1, { message: 'Please enter your ward number (e.g. 3 or Ward 4).' }),
+  province: z.string().optional(),
+  district: z.string().optional(),
+  municipality: z.string().optional(),
+  ward: z.string().max(20, { message: 'Ward is too long.' }).optional(),
   areaTole: z
     .string()
-    .min(2, { message: 'Please specify your tole, chowk, or neighborhood area.' }),
+    .min(2, { message: 'Please enter your street address, tole, or house number.' }),
   streetLandmark: z
     .string()
     .max(150, { message: 'Landmark description is too long.' })

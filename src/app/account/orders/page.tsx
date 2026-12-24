@@ -212,7 +212,17 @@ export default async function AccountOrdersPage() {
                   }}
                 >
                   <div>
-                    <strong>Delivering to:</strong> {order.deliveryAddress.municipality}, Ward {order.deliveryAddress.ward}, {order.deliveryAddress.areaTole}, {order.deliveryAddress.district}
+                    <strong>Delivering to:</strong>{' '}
+                    {[
+                      order.deliveryAddress.areaTole,
+                      order.deliveryAddress.ward ? `Ward ${order.deliveryAddress.ward}` : '',
+                      order.deliveryAddress.municipality,
+                      order.deliveryAddress.district !== order.deliveryAddress.municipality
+                        ? order.deliveryAddress.district
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                     <div>

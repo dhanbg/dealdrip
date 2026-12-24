@@ -24,10 +24,10 @@ export interface SubmitOrderPayload {
   };
   deliveryAddress: {
     country: 'Nepal';
-    province: string;
-    district: string;
-    municipality: string;
-    ward: string;
+    province?: string;
+    district?: string;
+    municipality?: string;
+    ward?: string;
     areaTole: string;
     streetLandmark?: string;
     deliveryInstructions?: string;
@@ -84,8 +84,31 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
     }
 
     const shippingAmount = quote.available ? quote.shippingAmount : 0;
+    const derivedHubCity = quote.hubName
+      ? quote.hubName.replace(/\s*hub\s*$/i, '').trim()
+      : null;
+    const derivedMunicipality =
+      payload.deliveryAddress.municipality?.trim() ||
+      quote.locationName ||
+      quote.areaName ||
+      payload.deliveryAddress.areaTole.trim();
+    const derivedDistrict =
+      payload.deliveryAddress.district?.trim() ||
+      derivedHubCity ||
+      quote.locationName ||
+      derivedMunicipality;
+    const derivedProvince =
+      payload.deliveryAddress.province?.trim() || derivedHubCity || 'Nepal';
+
     const resolvedAddress = {
-      ...payload.deliveryAddress,
+      country: 'Nepal' as const,
+      province: derivedProvince,
+      district: derivedDistrict,
+      municipality: derivedMunicipality,
+      ward: payload.deliveryAddress.ward?.trim() || '',
+      areaTole: payload.deliveryAddress.areaTole.trim(),
+      streetLandmark: payload.deliveryAddress.streetLandmark?.trim() || undefined,
+      deliveryInstructions: payload.deliveryAddress.deliveryInstructions?.trim() || undefined,
       upayaAreaId: areaId,
       upayaLocationId: quote.locationId,
       upayaLocationName: quote.locationName ?? payload.deliveryAddress.upayaLocationName,
@@ -122,7 +145,7 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
         orderStatus: 'pending_confirmation',
         subtotal: result.subtotal,
         total: result.total,
-        deliveryAddress: payload.deliveryAddress,
+        deliveryAddress: resolvedAddress,
         items: result.items.map((i) => ({
           productName: i.productName,
           variantName: i.variantName,
@@ -146,8 +169,8 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
         customerEmail: payload.customer.email,
         customerPhone: payload.customer.phone,
         customerName: payload.customer.fullName,
-        city: payload.deliveryAddress.municipality || payload.deliveryAddress.district,
-        state: payload.deliveryAddress.province,
+        city: resolvedAddress.municipality || resolvedAddress.district,
+        state: resolvedAddress.province,
         countryCode: 'np',
         externalId: userId,
         attribution: metaAttribution,

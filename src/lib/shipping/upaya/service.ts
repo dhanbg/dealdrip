@@ -332,6 +332,7 @@ export interface CheckoutDeliveryQuote {
   areaName: string | null;
   locationId: number | null;
   locationName: string | null;
+  hubName: string | null;
   serviceTypeId: number;
   totalWeightKg: number;
   targetWeightKg: number | null;
@@ -377,6 +378,7 @@ export async function getCheckoutDeliveryQuote(params: {
   let locationId = params.locationId ?? null;
   let locationName: string | null = null;
   let areaName: string | null = null;
+  let hubName: string | null = null;
 
   if (params.areaId) {
     const area = await getUpayaAreaById(params.areaId);
@@ -384,6 +386,7 @@ export async function getCheckoutDeliveryQuote(params: {
       locationId = area.locationId;
       locationName = area.locationName;
       areaName = area.searchTitle;
+      hubName = area.hubName ?? null;
     }
   }
 
@@ -395,6 +398,7 @@ export async function getCheckoutDeliveryQuote(params: {
       areaName,
       locationId,
       locationName,
+      hubName,
       serviceTypeId,
       totalWeightKg,
       targetWeightKg: null,
@@ -415,6 +419,7 @@ export async function getCheckoutDeliveryQuote(params: {
       areaName,
       locationId: null,
       locationName: null,
+      hubName: null,
       serviceTypeId,
       totalWeightKg,
       targetWeightKg: null,
@@ -445,6 +450,7 @@ export async function getCheckoutDeliveryQuote(params: {
       areaName,
       locationId: quote.toLocationId || locationId,
       locationName,
+      hubName,
       serviceTypeId,
       totalWeightKg,
       targetWeightKg: quote.targetWeight ?? totalWeightKg,
@@ -463,6 +469,7 @@ export async function getCheckoutDeliveryQuote(params: {
       areaName,
       locationId,
       locationName,
+      hubName,
       serviceTypeId,
       totalWeightKg,
       targetWeightKg: null,
@@ -671,12 +678,21 @@ export async function dispatchOrdersToUpaya(
         : '';
     const orderReferenceId = sanitizeOrderReferenceId(`${baseRef}${suffix}`);
 
-    const addrParts = [
+    const rawAddrParts = [
       order.deliveryAddress.areaTole,
       order.deliveryAddress.ward ? `Ward ${order.deliveryAddress.ward}` : '',
       order.deliveryAddress.municipality,
       order.deliveryAddress.district,
-    ].filter(Boolean);
+    ]
+      .map((v) => (v || '').trim())
+      .filter(Boolean);
+    const seenAddr = new Set<string>();
+    const addrParts = rawAddrParts.filter((part) => {
+      const key = part.toLowerCase();
+      if (seenAddr.has(key)) return false;
+      seenAddr.add(key);
+      return true;
+    });
     const receiverAddress = truncateText(addrParts.join(', '), 100);
     const receiverLandmark = order.deliveryAddress.streetLandmark
       ? truncateText(order.deliveryAddress.streetLandmark, 250)

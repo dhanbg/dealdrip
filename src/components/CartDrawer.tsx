@@ -22,7 +22,6 @@ import {
   X,
 } from 'lucide-react';
 import { findProduct, FREE_SHIPPING } from '@/data/products';
-import { NEPAL_PROVINCES } from '@/data/nepalLocations';
 import {
   checkoutFormSchema,
   PAYMENT_METHODS,
@@ -540,9 +539,6 @@ function CheckoutStep() {
       fullName: '',
       phone: '',
       email: '',
-      province: 'bagmati',
-      district: 'Kathmandu',
-      municipality: '',
       ward: '',
       areaTole: '',
       streetLandmark: '',
@@ -575,16 +571,12 @@ function CheckoutStep() {
     });
   }, [session, setValue, watch]);
 
-  const selectedProvinceId = watch('province');
   const selectedPaymentMethod = watch('paymentMethod');
   const selectedNpsInstrumentCode = watch('npsInstrumentCode');
   const selectedUpayaAreaId = watch('upayaAreaId');
   const selectedUpayaAreaName = watch('upayaAreaName');
   const selectedUpayaLocationId = watch('upayaLocationId');
   const selectedUpayaLocationName = watch('upayaLocationName');
-  const currentProvince =
-    NEPAL_PROVINCES.find((p) => p.id === selectedProvinceId) ||
-    NEPAL_PROVINCES[2];
 
   useEffect(() => {
     if (!selectedUpayaAreaId && !selectedUpayaLocationId) {
@@ -651,16 +643,8 @@ function CheckoutStep() {
   const applySavedAddress = (addr: SavedAddress) => {
     if (addr.fullName) setValue('fullName', addr.fullName);
     if (addr.phone) setValue('phone', addr.phone);
-    if (addr.province) {
-      const matched = NEPAL_PROVINCES.find(
-        (p) => p.id === addr.province || p.name === addr.province
-      );
-      setValue('province', matched ? matched.id : addr.province);
-    }
-    if (addr.district) setValue('district', addr.district);
-    if (addr.municipality) setValue('municipality', addr.municipality);
     if (addr.ward) setValue('ward', addr.ward);
-    if (addr.areaTole) setValue('areaTole', addr.areaTole);
+    if (addr.areaTole) setValue('areaTole', addr.areaTole, { shouldValidate: true });
     if (addr.streetLandmark) setValue('streetLandmark', addr.streetLandmark);
     if (addr.deliveryInstructions) {
       setValue('deliveryInstructions', addr.deliveryInstructions);
@@ -688,11 +672,8 @@ function CheckoutStep() {
         },
         deliveryAddress: {
           country: 'Nepal',
-          province: currentProvince.name,
-          district: data.district,
-          municipality: data.municipality,
-          ward: data.ward,
-          areaTole: data.areaTole,
+          ward: data.ward?.trim() || '',
+          areaTole: data.areaTole.trim(),
           streetLandmark: data.streetLandmark || undefined,
           deliveryInstructions: data.deliveryInstructions || undefined,
           upayaLocationId: selectedUpayaLocationId,
@@ -876,120 +857,9 @@ function CheckoutStep() {
 
           <div>
             <div className="label mb-2 text-ink/50">
-              2 · Nepal delivery address
+              2 · Delivery address
             </div>
             <div className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="label text-ink/70" htmlFor="cd-province">
-                    Province
-                  </label>
-                  <select
-                    id="cd-province"
-                    {...register('province', {
-                      onChange: (e) => {
-                        const prov = NEPAL_PROVINCES.find(
-                          (p) => p.id === e.target.value,
-                        );
-                        if (prov && prov.districts.length > 0) {
-                          setValue('district', prov.districts[0]);
-                        }
-                      },
-                    })}
-                    className={inputCls}
-                  >
-                    {NEPAL_PROVINCES.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label text-ink/70" htmlFor="cd-district">
-                    District
-                  </label>
-                  <select
-                    id="cd-district"
-                    {...register('district')}
-                    className={inputCls}
-                  >
-                    {currentProvince.districts.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-[1.6fr_0.8fr] gap-2.5">
-                <div>
-                  <label
-                    className="label text-ink/70"
-                    htmlFor="cd-municipality"
-                  >
-                    Municipality / Metro
-                  </label>
-                  <input
-                    id="cd-municipality"
-                    {...register('municipality')}
-                    placeholder="Kathmandu Metro"
-                    className={inputCls}
-                  />
-                  {errors.municipality && (
-                    <p className="mt-1 text-[12px] text-ember">
-                      {errors.municipality.message}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="label text-ink/70" htmlFor="cd-ward">
-                    Ward
-                  </label>
-                  <input
-                    id="cd-ward"
-                    {...register('ward')}
-                    placeholder="3"
-                    className={inputCls}
-                  />
-                  {errors.ward && (
-                    <p className="mt-1 text-[12px] text-ember">
-                      {errors.ward.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="label text-ink/70" htmlFor="cd-tole">
-                  Area / Tole / Chowk
-                </label>
-                <input
-                  id="cd-tole"
-                  {...register('areaTole')}
-                  placeholder="Jhamsikhel, near Big Mart"
-                  className={inputCls}
-                />
-                {errors.areaTole && (
-                  <p className="mt-1 text-[12px] text-ember">
-                    {errors.areaTole.message}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="label text-ink/70" htmlFor="cd-landmark">
-                  Landmark / notes (optional)
-                </label>
-                <input
-                  id="cd-landmark"
-                  {...register('streetLandmark')}
-                  placeholder="House color, gate, or delivery time"
-                  className={inputCls}
-                />
-              </div>
-
               <div>
                 <UpayaAreaPicker
                   selectedAreaId={selectedUpayaAreaId}
@@ -1030,6 +900,53 @@ function CheckoutStep() {
                 {!loadingQuote && shippingQuote && !shippingQuote.available && shippingQuote.reason && (
                   <p className="mt-1.5 text-[11px] text-ink/55">{shippingQuote.reason}</p>
                 )}
+              </div>
+
+              <div className="grid grid-cols-[1.7fr_0.7fr] gap-2.5">
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-tole">
+                    Street / Tole / House # *
+                  </label>
+                  <input
+                    id="cd-tole"
+                    {...register('areaTole')}
+                    placeholder="House 12, Jhamsikhel Marg"
+                    className={inputCls}
+                  />
+                  {errors.areaTole && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.areaTole.message}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label text-ink/70" htmlFor="cd-ward">
+                    Ward (opt.)
+                  </label>
+                  <input
+                    id="cd-ward"
+                    {...register('ward')}
+                    placeholder="3"
+                    className={inputCls}
+                  />
+                  {errors.ward && (
+                    <p className="mt-1 text-[12px] text-ember">
+                      {errors.ward.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="label text-ink/70" htmlFor="cd-landmark">
+                  Landmark / notes (optional)
+                </label>
+                <input
+                  id="cd-landmark"
+                  {...register('streetLandmark')}
+                  placeholder="Near Big Mart, gate color, preferred time"
+                  className={inputCls}
+                />
               </div>
             </div>
           </div>

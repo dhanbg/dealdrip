@@ -1290,9 +1290,30 @@ export function OrdersManager({ initialOrders }: { initialOrders: OrderRecord[] 
                   <div><strong style={{ color: '#fff' }}>Phone:</strong> {selectedOrder.customerPhone}</div>
                   <div><strong style={{ color: '#fff' }}>Email:</strong> {selectedOrder.customerEmail}</div>
                   <div style={{ marginTop: '0.35rem' }}>
-                    {selectedOrder.deliveryAddress.areaTole}, Ward {selectedOrder.deliveryAddress.ward}<br />
-                    {selectedOrder.deliveryAddress.municipality}, {selectedOrder.deliveryAddress.district}<br />
-                    {selectedOrder.deliveryAddress.province}, Nepal
+                    {[
+                      selectedOrder.deliveryAddress.areaTole,
+                      selectedOrder.deliveryAddress.ward
+                        ? `Ward ${selectedOrder.deliveryAddress.ward}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    <br />
+                    {[
+                      selectedOrder.deliveryAddress.municipality,
+                      selectedOrder.deliveryAddress.district !==
+                      selectedOrder.deliveryAddress.municipality
+                        ? selectedOrder.deliveryAddress.district
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    {selectedOrder.deliveryAddress.province &&
+                    selectedOrder.deliveryAddress.province !==
+                      selectedOrder.deliveryAddress.district
+                      ? `, ${selectedOrder.deliveryAddress.province}`
+                      : ''}
+                    , Nepal
                   </div>
                   {selectedOrder.deliveryAddress.streetLandmark && (
                     <div>Landmark: {selectedOrder.deliveryAddress.streetLandmark}</div>

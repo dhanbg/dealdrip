@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { saveAddressAction, deleteAddressAction } from '@/app/actions/addresses';
-import { NEPAL_PROVINCES } from '@/data/nepalLocations';
 import { UpayaAreaPicker, type UpayaAreaOption } from '@/components/UpayaAreaPicker';
 import { MapPin, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 
@@ -33,9 +32,6 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
   // Form state
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
-  const [provinceId, setProvinceId] = useState('bagmati');
-  const [district, setDistrict] = useState('Kathmandu');
-  const [municipality, setMunicipality] = useState('');
   const [ward, setWard] = useState('');
   const [areaTole, setAreaTole] = useState('');
   const [streetLandmark, setStreetLandmark] = useState('');
@@ -43,39 +39,32 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
   const [upayaArea, setUpayaArea] = useState<UpayaAreaOption | null>(null);
   const [isDefault, setIsDefault] = useState(false);
 
-  const selectedProvince = NEPAL_PROVINCES.find((p) => p.id === provinceId) || NEPAL_PROVINCES[2];
-
-  const handleProvinceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const pId = e.target.value;
-    setProvinceId(pId);
-    const p = NEPAL_PROVINCES.find((item) => item.id === pId);
-    if (p && p.districts.length > 0) {
-      setDistrict(p.districts[0]);
-    }
-  };
-
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !phone || !municipality || !ward || !areaTole) {
-      toast.error('Please complete all required address fields.');
+    if (!fullName || !phone || !upayaArea || !areaTole) {
+      toast.error('Please enter name, phone, Upaya delivery zone, and street/tole.');
       return;
     }
+
+    const derivedCity = upayaArea.hubName
+      ? upayaArea.hubName.replace(/\s*hub\s*$/i, '').trim()
+      : upayaArea.locationName;
 
     setLoading(true);
     try {
       const res = await saveAddressAction({
         fullName,
         phone,
-        province: selectedProvince.name,
-        district,
-        municipality,
-        ward,
-        areaTole,
+        province: derivedCity || 'Nepal',
+        district: derivedCity || upayaArea.locationName,
+        municipality: upayaArea.locationName,
+        ward: ward.trim(),
+        areaTole: areaTole.trim(),
         streetLandmark,
         deliveryInstructions,
-        upayaLocationId: upayaArea?.locationId ?? null,
-        upayaAreaId: upayaArea?.id ?? null,
-        upayaAreaName: upayaArea?.searchTitle ?? null,
+        upayaLocationId: upayaArea.locationId,
+        upayaAreaId: upayaArea.id,
+        upayaAreaName: upayaArea.searchTitle,
         isDefault,
       });
 
@@ -85,7 +74,6 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
         // Reset form
         setFullName('');
         setPhone('');
-        setMunicipality('');
         setWard('');
         setAreaTole('');
         setStreetLandmark('');
@@ -155,58 +143,37 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                 />
               </div>
 
-              <div className="form-group">
-                <label>Province *</label>
-                <select value={provinceId} onChange={handleProvinceChange}>
-                  {NEPAL_PROVINCES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>District *</label>
-                <select value={district} onChange={(e) => setDistrict(e.target.value)}>
-                  {selectedProvince.districts.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Municipality / City *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Kathmandu Metropolitan / Pokhara"
-                  value={municipality}
-                  onChange={(e) => setMunicipality(e.target.value)}
+              <div className="form-group span-full">
+                <UpayaAreaPicker
+                  selectedAreaId={upayaArea?.id}
+                  selectedAreaName={upayaArea?.searchTitle}
+                  onSelect={(area) => {
+                    setUpayaArea(area);
+                    if (area && !areaTole) setAreaTole(area.name);
+                  }}
+                  theme="storefront"
+                  label="Upaya Express Delivery Zone *"
                 />
               </div>
 
               <div className="form-group">
-                <label>Ward Number *</label>
+                <label>Street / Tole / House # *</label>
                 <input
                   type="text"
                   required
+                  placeholder="e.g. House 12, New Baneshwor"
+                  value={areaTole}
+                  onChange={(e) => setAreaTole(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Ward Number (Optional)</label>
+                <input
+                  type="text"
                   placeholder="e.g. 3"
                   value={ward}
                   onChange={(e) => setWard(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group span-full">
-                <label>Area / Tole / Chowk *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. New Baneshwor, Thapagaun"
-                  value={areaTole}
-                  onChange={(e) => setAreaTole(e.target.value)}
                 />
               </div>
 
@@ -227,19 +194,6 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                   placeholder="e.g. Call before arrival"
                   value={deliveryInstructions}
                   onChange={(e) => setDeliveryInstructions(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group span-full">
-                <UpayaAreaPicker
-                  selectedAreaId={upayaArea?.id}
-                  selectedAreaName={upayaArea?.searchTitle}
-                  onSelect={(area) => {
-                    setUpayaArea(area);
-                    if (area && !areaTole) setAreaTole(area.name);
-                  }}
-                  theme="storefront"
-                  label="Upaya Delivery Zone (Optional — enables instant shipping rates)"
                 />
               </div>
 
@@ -313,10 +267,14 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
                   <div>Phone: {addr.phone}</div>
                   <div>
-                    {addr.municipality}, Ward {addr.ward}, {addr.areaTole}
+                    {[addr.areaTole, addr.ward ? `Ward ${addr.ward}` : '']
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                   <div>
-                    {addr.district}, {addr.province}
+                    {[addr.municipality, addr.district !== addr.municipality ? addr.district : '']
+                      .filter(Boolean)
+                      .join(', ')}
                   </div>
                   {addr.streetLandmark && <div style={{ color: 'var(--text-dim)' }}>Landmark: {addr.streetLandmark}</div>}
                   {addr.upayaAreaName && (

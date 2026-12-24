@@ -321,9 +321,27 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
                 <div><strong style={{ color: '#fff' }}>Email:</strong> {order.customerEmail}</div>
                 <div style={{ marginTop: '0.5rem' }}>
                   <strong style={{ color: '#fff' }}>Address:</strong><br />
-                  {order.deliveryAddress.areaTole}, Ward {order.deliveryAddress.ward}<br />
-                  {order.deliveryAddress.municipality}, {order.deliveryAddress.district}<br />
-                  {order.deliveryAddress.province}, Nepal
+                  {[
+                    order.deliveryAddress.areaTole,
+                    order.deliveryAddress.ward ? `Ward ${order.deliveryAddress.ward}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  <br />
+                  {[
+                    order.deliveryAddress.municipality,
+                    order.deliveryAddress.district !== order.deliveryAddress.municipality
+                      ? order.deliveryAddress.district
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  {order.deliveryAddress.upayaAreaName ? (
+                    <>
+                      <br />
+                      Zone: {order.deliveryAddress.upayaAreaName}
+                    </>
+                  ) : null}
                 </div>
                 {order.deliveryAddress.streetLandmark && (
                   <div style={{ marginTop: '0.25rem' }}>
