@@ -42,7 +42,7 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName || !phone || !upayaArea || !areaTole) {
-      toast.error('Please enter name, phone, Upaya delivery zone, and street/tole.');
+      toast.error('Please enter name, phone, delivery zone, and street/tole.');
       return;
     }
 
@@ -152,7 +152,7 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                     if (area && !areaTole) setAreaTole(area.name);
                   }}
                   theme="storefront"
-                  label="Upaya Express Delivery Zone *"
+                  label="Delivery Zone *"
                 />
               </div>
 

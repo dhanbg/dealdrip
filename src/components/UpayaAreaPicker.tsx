@@ -26,8 +26,8 @@ export function UpayaAreaPicker({
   selectedAreaName,
   onSelect,
   theme = 'storefront',
-  placeholder = 'Search Upaya area (e.g. New Baneshwor, Lakeside, Patan)...',
-  label = 'Courier delivery zone (Upaya Express)',
+  placeholder = 'Search delivery area (e.g. New Baneshwor, Lakeside, Patan)...',
+  label = 'Delivery zone',
 }: UpayaAreaPickerProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UpayaAreaOption[]>([]);

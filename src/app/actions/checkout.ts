@@ -66,7 +66,7 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
     if (!areaId || !Number.isInteger(areaId) || areaId <= 0) {
       return {
         success: false,
-        error: 'Please select your Upaya Express delivery zone.',
+        error: 'Please select your delivery zone.',
       };
     }
 
@@ -79,7 +79,7 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
     if (!quote.locationId) {
       return {
         success: false,
-        error: 'Selected Upaya delivery zone was not found. Please pick a zone from the list.',
+        error: 'Selected delivery zone was not found. Please pick a zone from the list.',
       };
     }
 

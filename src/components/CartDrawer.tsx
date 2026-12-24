@@ -866,7 +866,7 @@ function CheckoutStep() {
                   selectedAreaName={selectedUpayaAreaName}
                   onSelect={handleSelectUpayaArea}
                   theme="storefront"
-                  label="Upaya Express delivery zone *"
+                  label="Delivery zone *"
                 />
                 {errors.upayaAreaId && (
                   <p className="mt-1 text-[12px] text-ember">
@@ -875,14 +875,14 @@ function CheckoutStep() {
                 )}
                 {loadingQuote && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink/60">
-                    <Loader2 className="size-3 animate-spin" /> Checking live Upaya rate...
+                    <Loader2 className="size-3 animate-spin" /> Checking live delivery rate...
                   </p>
                 )}
                 {!loadingQuote && shippingQuote?.available && (
                   <p className="mt-1.5 text-[11px] text-ink/70">
                     {shippingQuote.freeShippingApplied ? (
                       <>
-                        Live Upaya rate{' '}
+                        Delivery rate{' '}
                         <s className="text-ink/40">
                           {money(shippingQuote.estimatedCourierCharge ?? 0)}
                         </s>{' '}
@@ -891,7 +891,7 @@ function CheckoutStep() {
                       </>
                     ) : (
                       <>
-                        Live Upaya estimate: <strong>{money(shippingQuote.shippingAmount)}</strong>{' '}
+                        Estimated delivery: <strong>{money(shippingQuote.shippingAmount)}</strong>{' '}
                         ({shippingQuote.totalWeightKg} kg est.)
                       </>
                     )}
@@ -1029,7 +1029,7 @@ function CheckoutStep() {
             <span className="tabular-nums">{money(subtotal)}</span>
           </div>
           <div className="flex items-center justify-between text-ink/60">
-            <span>Upaya delivery</span>
+            <span>Delivery</span>
             <span className="tabular-nums">
               {loadingQuote ? (
                 'Calculating...'
