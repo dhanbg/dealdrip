@@ -879,23 +879,32 @@ function CheckoutStep() {
                   </p>
                 )}
                 {!loadingQuote && shippingQuote?.available && (
-                  <p className="mt-1.5 text-[11px] text-ink/70">
-                    {shippingQuote.freeShippingApplied ? (
-                      <>
-                        Delivery rate{' '}
-                        <s className="text-ink/40">
+                  shippingQuote.freeShippingApplied ? (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/15 px-3 py-2.5 text-[13px] text-emerald-950 ring-1 ring-emerald-600/35">
+                      <span className="flex items-center gap-1.5 font-bold">
+                        <Check className="size-4 shrink-0 text-emerald-700" strokeWidth={2.5} />
+                        New Year Free Delivery
+                      </span>
+                      <span className="flex items-center gap-2 tabular-nums">
+                        <s className="text-[12px] font-medium text-emerald-900/65">
                           {money(shippingQuote.estimatedCourierCharge ?? 0)}
-                        </s>{' '}
-                        · <strong className="text-ink">FREE</strong> (over{' '}
-                        {money(shippingQuote.freeShippingThreshold)})
-                      </>
-                    ) : (
-                      <>
-                        Estimated delivery: <strong>{money(shippingQuote.shippingAmount)}</strong>{' '}
+                        </s>
+                        <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
+                          FREE
+                        </span>
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[13px] text-ink">
+                      Estimated delivery:{' '}
+                      <strong className="font-bold tabular-nums">
+                        {money(shippingQuote.shippingAmount)}
+                      </strong>{' '}
+                      <span className="text-ink/70">
                         ({shippingQuote.totalWeightKg} kg est.)
-                      </>
-                    )}
-                  </p>
+                      </span>
+                    </p>
+                  )
                 )}
                 {!loadingQuote && shippingQuote && !shippingQuote.available && shippingQuote.reason && (
                   <p className="mt-1.5 text-[11px] text-ink/55">{shippingQuote.reason}</p>
@@ -1028,19 +1037,31 @@ function CheckoutStep() {
             <span>Subtotal ({totalCount} item{totalCount === 1 ? '' : 's'})</span>
             <span className="tabular-nums">{money(subtotal)}</span>
           </div>
-          <div className="flex items-center justify-between text-ink/60">
+          <div className="flex items-center justify-between text-ink/75">
             <span>Delivery</span>
             <span className="tabular-nums">
               {loadingQuote ? (
                 'Calculating...'
               ) : shippingQuote?.available ? (
                 shippingQuote.freeShippingApplied ? (
-                  <span className="font-semibold text-ink">FREE</span>
+                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                    New Year
+                    <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[11px] font-bold text-white">
+                      FREE
+                    </span>
+                  </span>
                 ) : (
-                  money(shippingQuote.shippingAmount)
+                  <strong className="font-semibold text-ink">
+                    {money(shippingQuote.shippingAmount)}
+                  </strong>
                 )
               ) : subtotal >= FREE_SHIPPING ? (
-                <span className="font-semibold text-ink">FREE</span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                  New Year
+                  <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[11px] font-bold text-white">
+                    FREE
+                  </span>
+                </span>
               ) : (
                 'Select delivery zone'
               )}
