@@ -47,6 +47,17 @@ export const env = createEnv({
     // Meta Conversions API (optional server-side Purchase tracking)
     META_CAPI_ACCESS_TOKEN: z.string().optional(),
     META_CAPI_TEST_EVENT_CODE: z.string().optional(),
+
+    // Upaya Client API (Logistics & Courier Fulfillment)
+    UPAYA_ENABLED: z.string().optional().default('true'),
+    UPAYA_ENV: z.enum(['staging', 'production']).optional().default('staging'),
+    UPAYA_API_BASE_URL: z.string().url().optional(),
+    UPAYA_API_KEY: z.string().optional(),
+    UPAYA_WEBHOOK_SECRET: z.string().optional(),
+    UPAYA_SYNC_SECRET: z.string().optional(),
+    UPAYA_DEFAULT_SERVICE_TYPE_ID: z.string().optional().default('3'),
+    UPAYA_DEFAULT_PRODUCT_CATEGORY_ID: z.string().optional().default('5'),
+    UPAYA_DEFAULT_WEIGHT_KG: z.string().optional().default('0.5'),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().url().optional(),
@@ -93,6 +104,16 @@ export const env = createEnv({
 
     META_CAPI_ACCESS_TOKEN: process.env.META_CAPI_ACCESS_TOKEN,
     META_CAPI_TEST_EVENT_CODE: process.env.META_CAPI_TEST_EVENT_CODE,
+
+    UPAYA_ENABLED: process.env.UPAYA_ENABLED,
+    UPAYA_ENV: process.env.UPAYA_ENV === 'production' ? 'production' : 'staging',
+    UPAYA_API_BASE_URL: process.env.UPAYA_API_BASE_URL,
+    UPAYA_API_KEY: process.env.UPAYA_API_KEY,
+    UPAYA_WEBHOOK_SECRET: process.env.UPAYA_WEBHOOK_SECRET,
+    UPAYA_SYNC_SECRET: process.env.UPAYA_SYNC_SECRET,
+    UPAYA_DEFAULT_SERVICE_TYPE_ID: process.env.UPAYA_DEFAULT_SERVICE_TYPE_ID,
+    UPAYA_DEFAULT_PRODUCT_CATEGORY_ID: process.env.UPAYA_DEFAULT_PRODUCT_CATEGORY_ID,
+    UPAYA_DEFAULT_WEIGHT_KG: process.env.UPAYA_DEFAULT_WEIGHT_KG,
 
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_MEDIA_URL: process.env.NEXT_PUBLIC_MEDIA_URL,

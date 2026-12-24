@@ -81,6 +81,10 @@ export const checkoutFormSchema = z.object({
     .string()
     .max(300, { message: 'Delivery instructions are too long.' })
     .optional(),
+  upayaLocationId: z.number().int().positive().optional(),
+  upayaLocationName: z.string().max(150).optional(),
+  upayaAreaId: z.number().int().positive().optional(),
+  upayaAreaName: z.string().max(250).optional(),
   paymentMethod: z.enum(['cod', 'esewa', 'nps'] as const, {
     error: 'Please select a payment method.',
   }),

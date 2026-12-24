@@ -12,6 +12,7 @@ import {
   Store,
   LogOut,
   ShieldAlert,
+  Truck,
 } from 'lucide-react';
 import { SignOutButton } from '@/app/account/SignOutButton';
 
@@ -198,6 +199,24 @@ export default async function AdminLayout({
             >
               <ShoppingBag size={18} />
               <span>Orders</span>
+            </Link>
+
+            <Link
+              href="/admin/shipping"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '8px',
+                color: '#cbd5e1',
+                textDecoration: 'none',
+                fontSize: '0.9rem',
+                fontWeight: 500,
+              }}
+            >
+              <Truck size={18} />
+              <span>Shipping (Upaya)</span>
             </Link>
 
             <Link

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getAdminStats } from '@/db/queries/admin';
 import { formatMoney } from '@/data/catalog';
 import { env } from '@/lib/env';
+import { getUpayaPublicStatus } from '@/lib/shipping/upaya/config';
+import { getShippingAdminStats } from '@/lib/shipping/upaya/service';
 import {
   Package,
   AlertTriangle,
@@ -17,6 +19,15 @@ import {
 
 export default async function AdminOverviewPage() {
   const stats = await getAdminStats();
+  const [upayaStatus, shippingStats] = await Promise.all([
+    Promise.resolve(getUpayaPublicStatus()),
+    getShippingAdminStats(),
+  ]);
+  const upayaStatusLabel = !upayaStatus.configured
+    ? 'Not Configured'
+    : upayaStatus.isStaging
+      ? 'Staging Active'
+      : 'Production Active';
   const esewaConfigured = Boolean(
     env.ESEWA_ENABLED !== 'false' &&
       env.ESEWA_PRODUCT_CODE &&
@@ -366,6 +377,34 @@ export default async function AdminOverviewPage() {
               Idempotent: Single dispatch guarantee
             </div>
           </div>
+
+          {/* Upaya Client API Logistics */}
+          <Link href="/admin/shipping" style={{ textDecoration: 'none' }}>
+            <div style={{ background: '#0e1014', border: '1px solid #1e222b', borderRadius: '10px', padding: '1rem', height: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff' }}>Upaya Logistics</span>
+                <span style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  padding: '0.15rem 0.45rem',
+                  borderRadius: '4px',
+                  background: !upayaStatus.configured
+                    ? 'rgba(148, 163, 184, 0.15)'
+                    : upayaStatus.isStaging
+                      ? 'rgba(250, 204, 21, 0.15)'
+                      : 'rgba(74, 222, 128, 0.15)',
+                  color: !upayaStatus.configured ? '#94a3b8' : upayaStatus.isStaging ? '#facc15' : '#4ade80',
+                }}>
+                  {upayaStatusLabel}
+                </span>
+              </div>
+              <div style={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.4 }}>
+                Env: <code style={{ color: '#dfff4f' }}>{upayaStatus.environment}</code><br />
+                Zones cached: <code style={{ color: '#38bdf8' }}>{shippingStats.areasCount}</code> areas ({shippingStats.locationsCount} locations)<br />
+                Shipments: {shippingStats.activeShipments} active / {shippingStats.totalShipments} total
+              </div>
+            </div>
+          </Link>
 
         </div>
       </div>

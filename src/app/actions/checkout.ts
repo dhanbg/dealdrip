@@ -11,6 +11,7 @@ import {
   extractMetaAttribution,
   sendMetaCapiPurchase,
 } from '@/lib/meta-capi';
+import { getCheckoutDeliveryQuote } from '@/lib/shipping/upaya/service';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -30,6 +31,10 @@ export interface SubmitOrderPayload {
     areaTole: string;
     streetLandmark?: string;
     deliveryInstructions?: string;
+    upayaLocationId?: number;
+    upayaLocationName?: string;
+    upayaAreaId?: number;
+    upayaAreaName?: string;
   };
   paymentMethod: 'cod' | 'esewa' | 'nps';
   npsInstrumentCode?: string;
@@ -56,15 +61,33 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
       // Guest checkout proceeds safely without session
     }
 
-    // 1. Execute transactional order creation with authoritative revalidation
+    // 1. Authoritative server-side shipping quote via Upaya (never trusts client amounts)
+    let shippingAmount = 0;
+    let resolvedAddress = { ...payload.deliveryAddress };
+    if (payload.deliveryAddress.upayaAreaId || payload.deliveryAddress.upayaLocationId) {
+      const quote = await getCheckoutDeliveryQuote({
+        areaId: payload.deliveryAddress.upayaAreaId,
+        locationId: payload.deliveryAddress.upayaLocationId,
+        items: payload.items,
+      });
+      if (quote.available) {
+        shippingAmount = quote.shippingAmount;
+      }
+      if (quote.locationId) resolvedAddress.upayaLocationId = quote.locationId;
+      if (quote.locationName) resolvedAddress.upayaLocationName = quote.locationName;
+      if (quote.areaName) resolvedAddress.upayaAreaName = quote.areaName;
+    }
+
+    // 2. Execute transactional order creation with authoritative revalidation
     const result = await createOrder({
       userId,
       customerName: payload.customer.fullName,
       customerEmail: payload.customer.email,
       customerPhone: payload.customer.phone,
       paymentMethod: payload.paymentMethod,
-      deliveryAddress: payload.deliveryAddress,
+      deliveryAddress: resolvedAddress,
       items: payload.items,
+      shippingAmount,
       notes: payload.notes,
     });
 
@@ -166,6 +189,8 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
       status: result.status,
       paymentStatus: result.paymentStatus,
       paymentMethod: result.paymentMethod,
+      subtotal: result.subtotal,
+      shippingAmount: result.shippingAmount,
       total: result.total,
       currency: result.currency,
       paymentInit,

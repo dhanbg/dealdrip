@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { saveAddressAction, deleteAddressAction } from '@/app/actions/addresses';
 import { NEPAL_PROVINCES } from '@/data/nepalLocations';
+import { UpayaAreaPicker, type UpayaAreaOption } from '@/components/UpayaAreaPicker';
 import { MapPin, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 
 interface AddressRecord {
@@ -18,6 +19,9 @@ interface AddressRecord {
   areaTole: string;
   streetLandmark: string | null;
   deliveryInstructions: string | null;
+  upayaLocationId: number | null;
+  upayaAreaId: number | null;
+  upayaAreaName: string | null;
   isDefault: boolean;
 }
 
@@ -36,6 +40,7 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
   const [areaTole, setAreaTole] = useState('');
   const [streetLandmark, setStreetLandmark] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const [upayaArea, setUpayaArea] = useState<UpayaAreaOption | null>(null);
   const [isDefault, setIsDefault] = useState(false);
 
   const selectedProvince = NEPAL_PROVINCES.find((p) => p.id === provinceId) || NEPAL_PROVINCES[2];
@@ -68,6 +73,9 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
         areaTole,
         streetLandmark,
         deliveryInstructions,
+        upayaLocationId: upayaArea?.locationId ?? null,
+        upayaAreaId: upayaArea?.id ?? null,
+        upayaAreaName: upayaArea?.searchTitle ?? null,
         isDefault,
       });
 
@@ -82,6 +90,7 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
         setAreaTole('');
         setStreetLandmark('');
         setDeliveryInstructions('');
+        setUpayaArea(null);
         router.refresh();
       } else {
         toast.error(res.error || 'Failed to save address.');
@@ -221,6 +230,19 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                 />
               </div>
 
+              <div className="form-group span-full">
+                <UpayaAreaPicker
+                  selectedAreaId={upayaArea?.id}
+                  selectedAreaName={upayaArea?.searchTitle}
+                  onSelect={(area) => {
+                    setUpayaArea(area);
+                    if (area && !areaTole) setAreaTole(area.name);
+                  }}
+                  theme="storefront"
+                  label="Upaya Delivery Zone (Optional — enables instant shipping rates)"
+                />
+              </div>
+
               <div className="form-group span-full" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <input
                   type="checkbox"
@@ -297,6 +319,11 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Address
                     {addr.district}, {addr.province}
                   </div>
                   {addr.streetLandmark && <div style={{ color: 'var(--text-dim)' }}>Landmark: {addr.streetLandmark}</div>}
+                  {addr.upayaAreaName && (
+                    <div style={{ color: 'var(--lime)', fontSize: 12, marginTop: 4 }}>
+                      Upaya Zone: {addr.upayaAreaName}
+                    </div>
+                  )}
                 </div>
               </div>
 

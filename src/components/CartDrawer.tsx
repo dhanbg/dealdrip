@@ -46,6 +46,18 @@ import {
 import { scrollToId } from '@/lib/scroll';
 import { EASE, Roll } from './ui';
 import { NpsInstrumentPicker } from './NpsInstrumentPicker';
+import { UpayaAreaPicker, type UpayaAreaOption } from './UpayaAreaPicker';
+
+interface LiveShippingQuote {
+  available: boolean;
+  configured: boolean;
+  estimatedCourierCharge: number | null;
+  shippingAmount: number;
+  freeShippingApplied: boolean;
+  freeShippingThreshold: number;
+  totalWeightKg: number;
+  reason?: string;
+}
 
 interface SavedAddress {
   id: string;
@@ -59,6 +71,9 @@ interface SavedAddress {
   areaTole?: string;
   streetLandmark?: string | null;
   deliveryInstructions?: string | null;
+  upayaLocationId?: number | null;
+  upayaAreaId?: number | null;
+  upayaAreaName?: string | null;
 }
 
 export function CartDrawer() {
@@ -492,6 +507,8 @@ function CheckoutStep() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [npsLabel, setNpsLabel] = useState<string>('Khalti');
+  const [shippingQuote, setShippingQuote] = useState<LiveShippingQuote | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
   const trackedCheckoutRef = useRef(false);
 
   useEffect(() => {
@@ -561,14 +578,85 @@ function CheckoutStep() {
   const selectedProvinceId = watch('province');
   const selectedPaymentMethod = watch('paymentMethod');
   const selectedNpsInstrumentCode = watch('npsInstrumentCode');
+  const selectedUpayaAreaId = watch('upayaAreaId');
+  const selectedUpayaAreaName = watch('upayaAreaName');
+  const selectedUpayaLocationId = watch('upayaLocationId');
+  const selectedUpayaLocationName = watch('upayaLocationName');
   const currentProvince =
     NEPAL_PROVINCES.find((p) => p.id === selectedProvinceId) ||
     NEPAL_PROVINCES[2];
 
+  useEffect(() => {
+    if (!selectedUpayaAreaId && !selectedUpayaLocationId) {
+      setShippingQuote(null);
+      return;
+    }
+    let active = true;
+    setLoadingQuote(true);
+    fetch('/api/shipping/upaya/rates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        areaId: selectedUpayaAreaId,
+        locationId: selectedUpayaLocationId,
+        items: cartItems.map((it) => ({
+          productId: it.productId,
+          variantId: it.variantId,
+          quantity: it.quantity,
+        })),
+      }),
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active) return;
+        if (json?.success && json.quote) {
+          setShippingQuote(json.quote);
+        } else {
+          setShippingQuote(null);
+        }
+      })
+      .catch(() => {
+        if (active) setShippingQuote(null);
+      })
+      .finally(() => {
+        if (active) setLoadingQuote(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedUpayaAreaId, selectedUpayaLocationId, cartItems]);
+
+  const handleSelectUpayaArea = (area: UpayaAreaOption | null) => {
+    if (!area) {
+      setValue('upayaAreaId', undefined);
+      setValue('upayaAreaName', undefined);
+      setValue('upayaLocationId', undefined);
+      setValue('upayaLocationName', undefined);
+      setShippingQuote(null);
+      return;
+    }
+    setValue('upayaAreaId', area.id);
+    setValue('upayaAreaName', area.searchTitle);
+    setValue('upayaLocationId', area.locationId);
+    setValue('upayaLocationName', area.locationName);
+    if (!watch('areaTole')) {
+      setValue('areaTole', area.name);
+    }
+  };
+
+  const shippingAmount = shippingQuote?.available ? shippingQuote.shippingAmount : 0;
+  const displayTotal = subtotal + shippingAmount;
+
   const applySavedAddress = (addr: SavedAddress) => {
     if (addr.fullName) setValue('fullName', addr.fullName);
     if (addr.phone) setValue('phone', addr.phone);
-    if (addr.province) setValue('province', addr.province);
+    if (addr.province) {
+      const matched = NEPAL_PROVINCES.find(
+        (p) => p.id === addr.province || p.name === addr.province
+      );
+      setValue('province', matched ? matched.id : addr.province);
+    }
     if (addr.district) setValue('district', addr.district);
     if (addr.municipality) setValue('municipality', addr.municipality);
     if (addr.ward) setValue('ward', addr.ward);
@@ -577,6 +665,9 @@ function CheckoutStep() {
     if (addr.deliveryInstructions) {
       setValue('deliveryInstructions', addr.deliveryInstructions);
     }
+    if (addr.upayaAreaId) setValue('upayaAreaId', addr.upayaAreaId);
+    if (addr.upayaLocationId) setValue('upayaLocationId', addr.upayaLocationId);
+    if (addr.upayaAreaName) setValue('upayaAreaName', addr.upayaAreaName);
   };
 
   const onSubmit = async (data: CheckoutFormValues) => {
@@ -604,6 +695,10 @@ function CheckoutStep() {
           areaTole: data.areaTole,
           streetLandmark: data.streetLandmark || undefined,
           deliveryInstructions: data.deliveryInstructions || undefined,
+          upayaLocationId: selectedUpayaLocationId,
+          upayaLocationName: selectedUpayaLocationName,
+          upayaAreaId: selectedUpayaAreaId,
+          upayaAreaName: selectedUpayaAreaName,
         },
         paymentMethod: data.paymentMethod,
         npsInstrumentCode:
@@ -894,6 +989,43 @@ function CheckoutStep() {
                   className={inputCls}
                 />
               </div>
+
+              <div>
+                <UpayaAreaPicker
+                  selectedAreaId={selectedUpayaAreaId}
+                  selectedAreaName={selectedUpayaAreaName}
+                  onSelect={handleSelectUpayaArea}
+                  theme="storefront"
+                  label="Upaya Express delivery zone (for live rate & tracking)"
+                />
+                {loadingQuote && (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink/60">
+                    <Loader2 className="size-3 animate-spin" /> Checking live Upaya rate...
+                  </p>
+                )}
+                {!loadingQuote && shippingQuote?.available && (
+                  <p className="mt-1.5 text-[11px] text-ink/70">
+                    {shippingQuote.freeShippingApplied ? (
+                      <>
+                        Live Upaya rate{' '}
+                        <s className="text-ink/40">
+                          {money(shippingQuote.estimatedCourierCharge ?? 0)}
+                        </s>{' '}
+                        · <strong className="text-ink">FREE</strong> (over{' '}
+                        {money(shippingQuote.freeShippingThreshold)})
+                      </>
+                    ) : (
+                      <>
+                        Live Upaya estimate: <strong>{money(shippingQuote.shippingAmount)}</strong>{' '}
+                        ({shippingQuote.totalWeightKg} kg est.)
+                      </>
+                    )}
+                  </p>
+                )}
+                {!loadingQuote && shippingQuote && !shippingQuote.available && shippingQuote.reason && (
+                  <p className="mt-1.5 text-[11px] text-ink/55">{shippingQuote.reason}</p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -969,13 +1101,35 @@ function CheckoutStep() {
       </Scroll>
 
       <div className="shrink-0 border-t border-ink/10 bg-bone px-5 pb-safe pt-4 lg:px-6 lg:pb-6">
-        <div className="flex items-center justify-between text-[14px]">
-          <span className="text-ink/60">
-            Total ({totalCount} item{totalCount === 1 ? '' : 's'})
-          </span>
-          <span className="text-[18px] font-[800] tabular-nums">
-            {money(subtotal)}
-          </span>
+        <div className="space-y-1 text-[13px]">
+          <div className="flex items-center justify-between text-ink/60">
+            <span>Subtotal ({totalCount} item{totalCount === 1 ? '' : 's'})</span>
+            <span className="tabular-nums">{money(subtotal)}</span>
+          </div>
+          <div className="flex items-center justify-between text-ink/60">
+            <span>Upaya delivery</span>
+            <span className="tabular-nums">
+              {loadingQuote ? (
+                'Calculating...'
+              ) : shippingQuote?.available ? (
+                shippingQuote.freeShippingApplied ? (
+                  <span className="font-semibold text-ink">FREE</span>
+                ) : (
+                  money(shippingQuote.shippingAmount)
+                )
+              ) : subtotal >= FREE_SHIPPING ? (
+                <span className="font-semibold text-ink">FREE</span>
+              ) : (
+                'Calculated via Upaya'
+              )}
+            </span>
+          </div>
+          <div className="flex items-center justify-between border-t border-ink/10 pt-1.5 text-[14px] font-semibold text-ink">
+            <span>Total</span>
+            <span className="text-[18px] font-[800] tabular-nums">
+              {money(displayTotal)}
+            </span>
+          </div>
         </div>
         <button
           type="submit"
@@ -988,11 +1142,11 @@ function CheckoutStep() {
             </>
           ) : selectedPaymentMethod === 'cod' ? (
             <>
-              <Check className="size-4" /> Place COD order · {money(subtotal)}
+              <Check className="size-4" /> Place COD order · {money(displayTotal)}
             </>
           ) : (
             <>
-              <Lock className="size-4" /> Pay {money(subtotal)} via{' '}
+              <Lock className="size-4" /> Pay {money(displayTotal)} via{' '}
               {selectedPaymentMethod === 'esewa' ? 'eSewa' : npsLabel}
             </>
           )}

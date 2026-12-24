@@ -151,6 +151,7 @@ export interface CreateOrderParams {
   paymentMethod: 'cod' | 'esewa' | 'nps';
   deliveryAddress: NepalAddressSnapshot;
   items: CartInputItem[];
+  shippingAmount?: number; // Authoritatively calculated server-side only (never from client)
   notes?: string;
 }
 
@@ -160,6 +161,9 @@ export async function createOrder(params: CreateOrderParams) {
   if (!reval.valid) {
     throw new Error(reval.errors.join(' '));
   }
+
+  const shippingAmount = Math.max(0, Math.round(params.shippingAmount ?? reval.shippingAmount));
+  const total = reval.subtotal + shippingAmount;
 
   const orderId = `order_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const orderReference = generateOrderReference();
@@ -180,8 +184,8 @@ export async function createOrder(params: CreateOrderParams) {
     paymentStatus,
     paymentMethod: params.paymentMethod,
     subtotal: reval.subtotal,
-    shippingAmount: reval.shippingAmount,
-    total: reval.total,
+    shippingAmount,
+    total,
     currency: 'NPR',
     deliveryAddress: params.deliveryAddress,
     notes: params.notes,
@@ -238,7 +242,7 @@ export async function createOrder(params: CreateOrderParams) {
     orderId,
     provider: params.paymentMethod,
     status: paymentStatus,
-    amount: reval.total,
+    amount: total,
     currency: 'NPR',
     metadata: {
       orderReference,
@@ -254,42 +258,100 @@ export async function createOrder(params: CreateOrderParams) {
     paymentStatus,
     paymentMethod: params.paymentMethod,
     subtotal: reval.subtotal,
-    total: reval.total,
+    shippingAmount,
+    total,
     currency: 'NPR',
     items: reval.authoritativeItems,
   };
 }
 
+function isMissingShipmentsTable(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; cause?: { code?: string }; message?: string };
+  return (
+    e.code === '42P01' ||
+    e.cause?.code === '42P01' ||
+    (typeof e.message === 'string' && e.message.includes('shipments'))
+  );
+}
+
 export async function getOrderByReference(orderReference: string) {
-  return await db.query.orders.findFirst({
-    where: eq(schema.orders.orderReference, orderReference),
-    with: {
-      items: true,
-      payments: true,
-    },
-  });
+  try {
+    return await db.query.orders.findFirst({
+      where: eq(schema.orders.orderReference, orderReference),
+      with: {
+        items: true,
+        payments: true,
+        shipments: {
+          orderBy: [desc(schema.shipments.createdAt)],
+        },
+      },
+    });
+  } catch (err) {
+    if (!isMissingShipmentsTable(err)) throw err;
+    const order = await db.query.orders.findFirst({
+      where: eq(schema.orders.orderReference, orderReference),
+      with: {
+        items: true,
+        payments: true,
+      },
+    });
+    return order ? { ...order, shipments: [] as typeof schema.shipments.$inferSelect[] } : undefined;
+  }
 }
 
 export async function getUserOrders(userId: string) {
-  return await db.query.orders.findMany({
-    where: eq(schema.orders.userId, userId),
-    orderBy: [desc(schema.orders.createdAt)],
-    with: {
-      items: true,
-    },
-  });
+  try {
+    return await db.query.orders.findMany({
+      where: eq(schema.orders.userId, userId),
+      orderBy: [desc(schema.orders.createdAt)],
+      with: {
+        items: true,
+        shipments: {
+          orderBy: [desc(schema.shipments.createdAt)],
+        },
+      },
+    });
+  } catch (err) {
+    if (!isMissingShipmentsTable(err)) throw err;
+    const rows = await db.query.orders.findMany({
+      where: eq(schema.orders.userId, userId),
+      orderBy: [desc(schema.orders.createdAt)],
+      with: {
+        items: true,
+      },
+    });
+    return rows.map((r) => ({ ...r, shipments: [] as typeof schema.shipments.$inferSelect[] }));
+  }
 }
 
 export async function getAllOrdersAdmin(limit = 50, offset = 0) {
-  return await db.query.orders.findMany({
-    orderBy: [desc(schema.orders.createdAt)],
-    limit,
-    offset,
-    with: {
-      items: true,
-      payments: true,
-    },
-  });
+  try {
+    return await db.query.orders.findMany({
+      orderBy: [desc(schema.orders.createdAt)],
+      limit,
+      offset,
+      with: {
+        items: true,
+        payments: true,
+        shipments: {
+          orderBy: [desc(schema.shipments.createdAt)],
+        },
+      },
+    });
+  } catch (err) {
+    if (!isMissingShipmentsTable(err)) throw err;
+    const rows = await db.query.orders.findMany({
+      orderBy: [desc(schema.orders.createdAt)],
+      limit,
+      offset,
+      with: {
+        items: true,
+        payments: true,
+      },
+    });
+    return rows.map((r) => ({ ...r, shipments: [] as typeof schema.shipments.$inferSelect[] }));
+  }
 }
 
 export async function updateOrderStatusAdmin(orderId: string, nextStatus: string) {

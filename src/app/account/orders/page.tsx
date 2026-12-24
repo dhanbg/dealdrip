@@ -147,6 +147,56 @@ export default async function AccountOrdersPage() {
                   ))}
                 </ul>
 
+                {/* Upaya Tracking Banner */}
+                {order.shipments && order.shipments.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      padding: '10px 14px',
+                      marginBottom: 14,
+                      borderRadius: 10,
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      border: '1px solid var(--line)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Truck size={15} style={{ color: 'var(--lime)' }} />
+                      <span>
+                        Upaya Tracking:{' '}
+                        <strong style={{ fontFamily: 'monospace', color: 'var(--lime)' }}>
+                          {order.shipments[0].trackingCode || 'Pending'}
+                        </strong>
+                        {order.shipments[0].currentHub
+                          ? ` · Hub: ${order.shipments[0].currentHub}`
+                          : ''}
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        padding: '3px 9px',
+                        borderRadius: 9999,
+                        background:
+                          order.shipments[0].status === 'delivered'
+                            ? 'rgba(74, 222, 128, 0.16)'
+                            : 'rgba(56, 189, 248, 0.16)',
+                        color:
+                          order.shipments[0].status === 'delivered'
+                            ? '#4ade80'
+                            : '#38bdf8',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {order.shipments[0].statusDisplay}
+                    </span>
+                  </div>
+                )}
+
                 {/* Footer / Destination */}
                 <div
                   style={{

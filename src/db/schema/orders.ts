@@ -1,6 +1,7 @@
 import { pgTable, text, timestamp, boolean, integer, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { user } from './auth';
+import { shipments } from './shipping';
 
 export interface NepalAddressSnapshot {
   country: 'Nepal';
@@ -11,6 +12,10 @@ export interface NepalAddressSnapshot {
   areaTole: string;
   streetLandmark?: string;
   deliveryInstructions?: string;
+  upayaLocationId?: number;
+  upayaLocationName?: string;
+  upayaAreaId?: number;
+  upayaAreaName?: string;
 }
 
 export const addresses = pgTable('addresses', {
@@ -25,6 +30,9 @@ export const addresses = pgTable('addresses', {
   areaTole: text('area_tole').notNull(),
   streetLandmark: text('street_landmark'),
   deliveryInstructions: text('delivery_instructions'),
+  upayaLocationId: integer('upaya_location_id'),
+  upayaAreaId: integer('upaya_area_id'),
+  upayaAreaName: text('upaya_area_name'),
   isDefault: boolean('is_default').notNull().default(false),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
@@ -109,6 +117,7 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   }),
   items: many(orderItems),
   payments: many(payments),
+  shipments: many(shipments),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, integer, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, integer, doublePrecision, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 export const categories = pgTable('categories', {
@@ -32,6 +32,10 @@ export const products = pgTable('products', {
   thumbnail: text('thumbnail').notNull(),
   features: jsonb('features').$type<string[]>().default([]).notNull(),
   defaultVariant: text('default_variant'),
+  weightKg: doublePrecision('weight_kg'),
+  lengthCm: doublePrecision('length_cm'),
+  breadthCm: doublePrecision('breadth_cm'),
+  heightCm: doublePrecision('height_cm'),
   seoTitle: text('seo_title'),
   seoDescription: text('seo_description'),
   createdAt: timestamp('created_at').notNull().defaultNow(),

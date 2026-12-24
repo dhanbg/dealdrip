@@ -12,6 +12,9 @@ export interface AddressInput {
   areaTole: string;
   streetLandmark?: string;
   deliveryInstructions?: string;
+  upayaLocationId?: number | null;
+  upayaAreaId?: number | null;
+  upayaAreaName?: string | null;
   isDefault?: boolean;
 }
 
@@ -44,6 +47,9 @@ export async function createUserAddress(userId: string, input: AddressInput) {
     areaTole: input.areaTole,
     streetLandmark: input.streetLandmark || null,
     deliveryInstructions: input.deliveryInstructions || null,
+    upayaLocationId: input.upayaLocationId ?? null,
+    upayaAreaId: input.upayaAreaId ?? null,
+    upayaAreaName: input.upayaAreaName || null,
     isDefault: input.isDefault || false,
   });
 

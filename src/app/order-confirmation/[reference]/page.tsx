@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ShoppingBag,
   ExternalLink,
+  Truck,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,7 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
   const isPaid = order.paymentStatus === 'paid';
   const isCancelled = order.status === 'cancelled';
   const isOnlinePayment = order.paymentMethod === 'esewa' || order.paymentMethod === 'nps';
+  const primaryShipment = order.shipments?.[0] ?? null;
 
   return (
     <div className="checkout-page-wrapper" style={{ minHeight: '100vh', paddingBottom: '4rem' }}>
@@ -194,6 +196,61 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
           </div>
 
 
+          {/* Courier Tracking (Upaya) */}
+          {primaryShipment && (
+            <div style={{
+              background: 'var(--surface-color, #181b22)',
+              border: '1px solid var(--border-color, #272c38)',
+              borderRadius: '12px',
+              padding: '1.25rem',
+              marginBottom: '2rem',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: primaryShipment.trackingHistory?.length ? '1rem' : 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <Truck size={20} style={{ color: '#dfff4f' }} />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff' }}>
+                      Upaya Express Tracking
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)' }}>
+                      Tracking Code:{' '}
+                      <span style={{ fontFamily: 'monospace', color: '#dfff4f', fontWeight: 700 }}>
+                        {primaryShipment.trackingCode || 'Pending assignment'}
+                      </span>
+                      {primaryShipment.currentHub ? ` · Hub: ${primaryShipment.currentHub}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <span style={{
+                  fontSize: '0.75rem',
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: '999px',
+                  fontWeight: 700,
+                  background: primaryShipment.status === 'delivered' ? 'rgba(74, 222, 128, 0.18)' : 'rgba(56, 189, 248, 0.18)',
+                  color: primaryShipment.status === 'delivered' ? '#4ade80' : '#38bdf8',
+                }}>
+                  {primaryShipment.statusDisplay}
+                </span>
+              </div>
+
+              {primaryShipment.trackingHistory && primaryShipment.trackingHistory.length > 0 && (
+                <div style={{ borderTop: '1px solid var(--border-color, #23272f)', paddingTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {[...primaryShipment.trackingHistory].reverse().slice(0, 8).map((ev, idx) => (
+                    <div key={`${ev.createdAt}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', fontSize: '0.8rem' }}>
+                      <span style={{ color: idx === 0 ? '#fff' : '#94a3b8', fontWeight: idx === 0 ? 600 : 400 }}>
+                        {ev.status}
+                        {ev.hubName ? ` · ${ev.hubName}` : ''}
+                      </span>
+                      <span style={{ color: '#64748b', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                        {ev.createdAt}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Items Breakdown */}
           <div style={{ marginBottom: '2rem' }}>
             <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '1rem', borderBottom: '1px solid var(--border-color, #23272f)', paddingBottom: '0.5rem' }}>
@@ -294,7 +351,9 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--text-secondary, #94a3b8)' }}>
                   <span>Delivery (Nepal)</span>
-                  <span style={{ color: '#4ade80' }}>Calculated at checkout</span>
+                  <span style={{ color: order.shippingAmount > 0 ? '#fff' : '#4ade80' }}>
+                    {order.shippingAmount > 0 ? formatMoney(order.shippingAmount) : 'FREE'}
+                  </span>
                 </div>
                 <div style={{ borderTop: '1px solid var(--border-color, #2e3440)', margin: '0.75rem 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.15rem', fontWeight: 800 }}>
