@@ -629,19 +629,19 @@ function CheckoutStep() {
 
   const handleSelectUpayaArea = (area: UpayaAreaOption | null) => {
     if (!area) {
-      setValue('upayaAreaId', undefined);
+      setValue('upayaAreaId', undefined as unknown as number, { shouldValidate: true });
       setValue('upayaAreaName', undefined);
       setValue('upayaLocationId', undefined);
       setValue('upayaLocationName', undefined);
       setShippingQuote(null);
       return;
     }
-    setValue('upayaAreaId', area.id);
+    setValue('upayaAreaId', area.id, { shouldValidate: true });
     setValue('upayaAreaName', area.searchTitle);
     setValue('upayaLocationId', area.locationId);
     setValue('upayaLocationName', area.locationName);
     if (!watch('areaTole')) {
-      setValue('areaTole', area.name);
+      setValue('areaTole', area.name, { shouldValidate: true });
     }
   };
 
@@ -665,7 +665,7 @@ function CheckoutStep() {
     if (addr.deliveryInstructions) {
       setValue('deliveryInstructions', addr.deliveryInstructions);
     }
-    if (addr.upayaAreaId) setValue('upayaAreaId', addr.upayaAreaId);
+    if (addr.upayaAreaId) setValue('upayaAreaId', addr.upayaAreaId, { shouldValidate: true });
     if (addr.upayaLocationId) setValue('upayaLocationId', addr.upayaLocationId);
     if (addr.upayaAreaName) setValue('upayaAreaName', addr.upayaAreaName);
   };
@@ -996,8 +996,13 @@ function CheckoutStep() {
                   selectedAreaName={selectedUpayaAreaName}
                   onSelect={handleSelectUpayaArea}
                   theme="storefront"
-                  label="Upaya Express delivery zone (for live rate & tracking)"
+                  label="Upaya Express delivery zone *"
                 />
+                {errors.upayaAreaId && (
+                  <p className="mt-1 text-[12px] text-ember">
+                    {errors.upayaAreaId.message}
+                  </p>
+                )}
                 {loadingQuote && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink/60">
                     <Loader2 className="size-3 animate-spin" /> Checking live Upaya rate...
@@ -1120,7 +1125,7 @@ function CheckoutStep() {
               ) : subtotal >= FREE_SHIPPING ? (
                 <span className="font-semibold text-ink">FREE</span>
               ) : (
-                'Calculated via Upaya'
+                'Select delivery zone'
               )}
             </span>
           </div>

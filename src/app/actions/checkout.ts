@@ -61,22 +61,36 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
       // Guest checkout proceeds safely without session
     }
 
-    // 1. Authoritative server-side shipping quote via Upaya (never trusts client amounts)
-    let shippingAmount = 0;
-    let resolvedAddress = { ...payload.deliveryAddress };
-    if (payload.deliveryAddress.upayaAreaId || payload.deliveryAddress.upayaLocationId) {
-      const quote = await getCheckoutDeliveryQuote({
-        areaId: payload.deliveryAddress.upayaAreaId,
-        locationId: payload.deliveryAddress.upayaLocationId,
-        items: payload.items,
-      });
-      if (quote.available) {
-        shippingAmount = quote.shippingAmount;
-      }
-      if (quote.locationId) resolvedAddress.upayaLocationId = quote.locationId;
-      if (quote.locationName) resolvedAddress.upayaLocationName = quote.locationName;
-      if (quote.areaName) resolvedAddress.upayaAreaName = quote.areaName;
+    // 1. Require valid Upaya delivery zone & compute authoritative server-side shipping quote
+    const areaId = payload.deliveryAddress.upayaAreaId;
+    if (!areaId || !Number.isInteger(areaId) || areaId <= 0) {
+      return {
+        success: false,
+        error: 'Please select your Upaya Express delivery zone.',
+      };
     }
+
+    const quote = await getCheckoutDeliveryQuote({
+      areaId,
+      locationId: payload.deliveryAddress.upayaLocationId,
+      items: payload.items,
+    });
+
+    if (!quote.locationId) {
+      return {
+        success: false,
+        error: 'Selected Upaya delivery zone was not found. Please pick a zone from the list.',
+      };
+    }
+
+    const shippingAmount = quote.available ? quote.shippingAmount : 0;
+    const resolvedAddress = {
+      ...payload.deliveryAddress,
+      upayaAreaId: areaId,
+      upayaLocationId: quote.locationId,
+      upayaLocationName: quote.locationName ?? payload.deliveryAddress.upayaLocationName,
+      upayaAreaName: quote.areaName ?? payload.deliveryAddress.upayaAreaName,
+    };
 
     // 2. Execute transactional order creation with authoritative revalidation
     const result = await createOrder({

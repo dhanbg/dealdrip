@@ -83,7 +83,10 @@ export const checkoutFormSchema = z.object({
     .optional(),
   upayaLocationId: z.number().int().positive().optional(),
   upayaLocationName: z.string().max(150).optional(),
-  upayaAreaId: z.number().int().positive().optional(),
+  upayaAreaId: z
+    .number({ error: 'Please select your Upaya Express delivery zone.' })
+    .int()
+    .positive({ message: 'Please select your Upaya Express delivery zone.' }),
   upayaAreaName: z.string().max(250).optional(),
   paymentMethod: z.enum(['cod', 'esewa', 'nps'] as const, {
     error: 'Please select a payment method.',
