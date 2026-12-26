@@ -46,6 +46,7 @@ import { scrollToId } from '@/lib/scroll';
 import { EASE, Roll } from './ui';
 import { NpsInstrumentPicker } from './NpsInstrumentPicker';
 import { UpayaAreaPicker, type UpayaAreaOption } from './UpayaAreaPicker';
+import { UNAVAILABLE_NPS_INSTRUMENT_CODES } from '@/data/npsInstruments';
 
 interface LiveShippingQuote {
   available: boolean;
@@ -494,8 +495,9 @@ function CheckoutStep() {
   const { data: session } = authClient.useSession();
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [redirectingLabel, setRedirectingLabel] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [npsLabel, setNpsLabel] = useState<string>('Khalti');
+  const [npsLabel, setNpsLabel] = useState<string>('Cards');
   const [shippingQuote, setShippingQuote] = useState<LiveShippingQuote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
   const trackedCheckoutRef = useRef(false);
@@ -534,7 +536,7 @@ function CheckoutStep() {
       streetLandmark: '',
       deliveryInstructions: '',
       paymentMethod: 'cod',
-      npsInstrumentCode: 'KHALTIG',
+      npsInstrumentCode: 'NICCARD',
     },
   });
 
@@ -650,7 +652,19 @@ function CheckoutStep() {
       return;
     }
 
+    if (
+      data.paymentMethod === 'nps' &&
+      data.npsInstrumentCode &&
+      UNAVAILABLE_NPS_INSTRUMENT_CODES.has(data.npsInstrumentCode)
+    ) {
+      setErrorMsg(
+        'Khalti is temporarily timing out on the NPS gateway. Please select Cards, Banks, Other (Hamro Pay), eSewa, or Cash on Delivery.',
+      );
+      return;
+    }
+
     setSubmitting(true);
+    setRedirectingLabel(null);
     setErrorMsg(null);
 
     try {
@@ -688,11 +702,26 @@ function CheckoutStep() {
         return;
       }
 
+      if (res.paymentInit?.redirectUrl) {
+        setRedirectingLabel(
+          data.paymentMethod === 'esewa'
+            ? 'Redirecting to eSewa...'
+            : `Redirecting to ${npsLabel}...`,
+        );
+        window.location.href = res.paymentInit.redirectUrl;
+        return;
+      }
+
       if (res.paymentInit?.formAction && res.paymentInit?.formData) {
-        clearCart();
+        setRedirectingLabel(
+          data.paymentMethod === 'esewa'
+            ? 'Redirecting to eSewa...'
+            : `Redirecting to ${npsLabel}...`,
+        );
         const form = document.createElement('form');
         form.method = 'POST';
         form.action = res.paymentInit.formAction;
+        form.style.display = 'none';
         Object.entries(res.paymentInit.formData).forEach(([k, v]) => {
           const input = document.createElement('input');
           input.type = 'hidden';
@@ -702,12 +731,6 @@ function CheckoutStep() {
         });
         document.body.appendChild(form);
         form.submit();
-        return;
-      }
-
-      if (res.paymentInit?.redirectUrl) {
-        clearCart();
-        window.location.href = res.paymentInit.redirectUrl;
         return;
       }
 
@@ -746,7 +769,12 @@ function CheckoutStep() {
   };
 
   const inputCls =
-    'mt-1 h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] text-ink ring-1 ring-ink/15 outline-none transition focus:ring-2 focus:ring-ink';
+    'mt-1 h-11 w-full rounded-xl bg-paper px-3.5 text-[16px] text-ink ring-1 ring-ink/15 outline-none transition focus:ring-2 focus:ring-ink sm:text-[14px]';
+
+  const isSelectedInstrumentUnavailable =
+    selectedPaymentMethod === 'nps' &&
+    Boolean(selectedNpsInstrumentCode) &&
+    UNAVAILABLE_NPS_INSTRUMENT_CODES.has(selectedNpsInstrumentCode || '');
 
   return (
     <form
@@ -1066,13 +1094,16 @@ function CheckoutStep() {
         </div>
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || isSelectedInstrumentUnavailable}
           className="mt-3 inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-bone transition active:scale-[0.99] disabled:opacity-50"
         >
           {submitting ? (
             <>
-              <Loader2 className="size-5 animate-spin" /> Processing order
+              <Loader2 className="size-5 animate-spin" />{' '}
+              {redirectingLabel || 'Processing order'}
             </>
+          ) : isSelectedInstrumentUnavailable ? (
+            <>Khalti temporarily unavailable</>
           ) : selectedPaymentMethod === 'cod' ? (
             <>
               <Check className="size-4" /> Place COD order · {money(displayTotal)}

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getOrderByReference } from '@/db/queries/orders';
 import { formatMoney } from '@/data/catalog';
 import { MetaPurchaseTracker } from '@/components/MetaPurchaseTracker';
+import { ClearCartOnPaid } from '@/components/ClearCartOnPaid';
 import {
   CheckCircle2,
   Clock,
@@ -23,10 +24,17 @@ interface OrderConfirmationProps {
   params: Promise<{
     reference: string;
   }>;
+  searchParams: Promise<{
+    verified?: string;
+  }>;
 }
 
-export default async function OrderConfirmationPage({ params }: OrderConfirmationProps) {
+export default async function OrderConfirmationPage({
+  params,
+  searchParams,
+}: OrderConfirmationProps) {
   const { reference } = await params;
+  const { verified } = await searchParams;
   const order = await getOrderByReference(reference);
 
   if (!order) {
@@ -41,6 +49,7 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
 
   return (
     <div className="checkout-page-wrapper" style={{ minHeight: '100vh', paddingBottom: '4rem' }}>
+      {isPaid && verified === 'true' && <ClearCartOnPaid />}
       {(isPaid || isCod) && !isCancelled && (
         <MetaPurchaseTracker
           orderReference={order.orderReference}

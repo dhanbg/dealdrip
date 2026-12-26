@@ -6,6 +6,7 @@ import {
   categorizeNpsInstruments,
   FALLBACK_NPS_INSTRUMENTS,
   getNpsInstrumentLabel,
+  UNAVAILABLE_NPS_INSTRUMENT_CODES,
   type NPSInstrument,
   type NPSInstrumentCategory,
 } from '@/data/npsInstruments';
@@ -66,7 +67,7 @@ export function NpsInstrumentPicker({
   const [instruments, setInstruments] = useState<NPSInstrument[]>(
     FALLBACK_NPS_INSTRUMENTS
   );
-  const [category, setCategory] = useState<NPSInstrumentCategory>('KHALTI');
+  const [category, setCategory] = useState<NPSInstrumentCategory>('CARDS');
 
   useEffect(() => {
     let active = true;
@@ -101,13 +102,19 @@ export function NpsInstrumentPicker({
       id: NPSInstrumentCategory;
       label: string;
       count?: number;
+      unavailable?: boolean;
     }[] = [];
-    if (khalti) list.push({ id: 'KHALTI', label: 'Khalti' });
+    if (cards) list.push({ id: 'CARDS', label: 'Cards' });
     if (banks.length > 0)
       list.push({ id: 'BANKS', label: 'Banks', count: banks.length });
-    if (cards) list.push({ id: 'CARDS', label: 'Cards' });
     if (other.length > 0)
       list.push({ id: 'OTHER', label: 'Other', count: other.length });
+    if (khalti)
+      list.push({
+        id: 'KHALTI',
+        label: 'Khalti',
+        unavailable: UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode),
+      });
     return list;
   }, [khalti, banks.length, cards, other.length]);
 
@@ -115,7 +122,7 @@ export function NpsInstrumentPicker({
     (t) => t.id === category
   )
     ? category
-    : (tabs[0]?.id ?? 'KHALTI');
+    : (tabs[0]?.id ?? 'CARDS');
 
   // Ensure a valid instrument code is always selected for the active category
   useEffect(() => {
@@ -217,8 +224,13 @@ export function NpsInstrumentPicker({
                   <Wallet className="size-3.5" />
                 </span>
               )}
-              <span className="text-[11px] font-bold leading-none">
-                {tab.label}
+              <span className="flex items-center gap-1 text-[11px] font-bold leading-none">
+                <span>{tab.label}</span>
+                {tab.unavailable && (
+                  <span className="rounded bg-ember/20 px-1 py-[1px] text-[8px] font-bold uppercase text-ember">
+                    Off
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -228,21 +240,36 @@ export function NpsInstrumentPicker({
       {/* Category detail panel */}
       <div className="mt-2.5 rounded-xl bg-bone/55 p-2.5 ring-1 ring-ink/10">
         {activeCategory === 'KHALTI' && khalti && (
-          <div className="flex items-center gap-3">
-            <InstrumentLogo
-              src={khalti.LogoUrl}
-              alt="Khalti"
-              fallback="wallet"
-              className="size-10 p-1"
-            />
-            <div className="min-w-0">
-              <div className="text-[13px] font-bold text-ink">
-                Khalti Digital Wallet
-              </div>
-              <div className="text-[11px] leading-snug text-ink/60">
-                Pay directly with your Khalti account or wallet MPIN.
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 opacity-70">
+              <InstrumentLogo
+                src={khalti.LogoUrl}
+                alt="Khalti"
+                fallback="wallet"
+                className="size-10 p-1"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[13px] font-bold text-ink">
+                  <span>Khalti Digital Wallet</span>
+                  {UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode) && (
+                    <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[10px] font-bold uppercase text-ember">
+                      Unavailable
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] leading-snug text-ink/60">
+                  Pay directly with your Khalti account or wallet MPIN.
+                </div>
               </div>
             </div>
+            {UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode) && (
+              <p className="rounded-lg bg-amber-500/15 px-2.5 py-2 text-[11.5px] leading-snug text-amber-950 ring-1 ring-amber-600/30">
+                Khalti is currently timing out on the NPS gateway. Please pick{' '}
+                <strong>Cards</strong>, <strong>Banks</strong>,{' '}
+                <strong>Other (Hamro Pay)</strong>, <strong>eSewa</strong>, or{' '}
+                <strong>Cash on Delivery</strong>.
+              </p>
+            )}
           </div>
         )}
 

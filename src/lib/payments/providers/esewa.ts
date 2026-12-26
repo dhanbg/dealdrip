@@ -81,6 +81,34 @@ export class EsewaPaymentProvider implements PaymentProvider {
         failure_url: failureUrl,
       };
 
+      // Resolve eSewa's booking redirect server-side so mobile browsers perform
+      // a clean GET navigation instead of a cross-site POST -> 302 form handoff.
+      try {
+        const bookingRes = await fetch(gatewayUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams(formData),
+          redirect: 'manual',
+          signal: AbortSignal.timeout(8000),
+        });
+        const location = bookingRes.headers.get('location');
+        if (location && (bookingRes.status === 302 || bookingRes.status === 303)) {
+          const resolvedUrl = new URL(location, gatewayUrl).toString();
+          return {
+            success: true,
+            paymentId,
+            orderReference: params.orderReference,
+            method: 'esewa',
+            status: 'pending',
+            redirectUrl: resolvedUrl,
+          };
+        }
+      } catch (prefetchErr) {
+        console.warn('eSewa server-side redirect prefetch failed, falling back to form POST:', prefetchErr);
+      }
+
       return {
         success: true,
         paymentId,

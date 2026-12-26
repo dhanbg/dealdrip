@@ -298,7 +298,7 @@ export function UpayaAreaPicker({
               setOpen(true);
             }}
             placeholder={placeholder}
-            className="h-11 w-full rounded-xl bg-paper pl-10 pr-9 text-[13px] text-ink ring-1 ring-ink/15 outline-none transition focus:ring-2 focus:ring-ink"
+            className="h-11 w-full rounded-xl bg-paper pl-10 pr-9 text-[16px] text-ink ring-1 ring-ink/15 outline-none transition focus:ring-2 focus:ring-ink sm:text-[13px]"
             autoComplete="off"
           />
           {loading && (
@@ -317,6 +317,7 @@ export function UpayaAreaPicker({
               key={area.id}
               type="button"
               onClick={() => {
+                (document.activeElement as HTMLElement | null)?.blur?.();
                 onSelect(area);
                 setOpen(false);
               }}

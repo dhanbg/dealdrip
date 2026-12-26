@@ -10,6 +10,12 @@ export interface NPSInstrument {
 
 export type NPSInstrumentCategory = 'KHALTI' | 'BANKS' | 'CARDS' | 'OTHER';
 
+/**
+ * NPS instrument codes currently failing on NPS's own /Payment/ProceedPayment
+ * endpoint (e.g. KHALTIG returns 302 -> /Error/Index "The request has timed out").
+ */
+export const UNAVAILABLE_NPS_INSTRUMENT_CODES = new Set<string>(['KHALTIG']);
+
 export interface CategorizedNPSInstruments {
   khalti: NPSInstrument | null;
   cards: NPSInstrument | null;

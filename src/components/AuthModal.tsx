@@ -272,7 +272,7 @@ export function AuthModal() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     disabled={loading}
-                    className="h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60"
+                    className="h-11 w-full rounded-xl bg-paper px-3.5 text-[16px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60 sm:text-[14px]"
                   />
                 </label>
               )}
@@ -289,7 +289,7 @@ export function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={loading}
-                  className="h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60"
+                  className="h-11 w-full rounded-xl bg-paper px-3.5 text-[16px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60 sm:text-[14px]"
                 />
               </label>
 
@@ -309,7 +309,7 @@ export function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={loading}
-                  className="h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60"
+                  className="h-11 w-full rounded-xl bg-paper px-3.5 text-[16px] text-ink ring-1 ring-ink/12 transition focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60 sm:text-[14px]"
                 />
               </label>
 

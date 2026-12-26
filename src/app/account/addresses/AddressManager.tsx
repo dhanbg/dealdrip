@@ -27,7 +27,7 @@ interface AddressRecord {
 }
 
 const INPUT_CLASS =
-  'h-11 w-full rounded-xl bg-bone/65 px-3.5 text-[14px] text-ink ring-1 ring-ink/12 transition focus:bg-paper focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60';
+  'h-11 w-full rounded-xl bg-bone/65 px-3.5 text-[16px] text-ink ring-1 ring-ink/12 transition focus:bg-paper focus:outline-none focus:ring-2 focus:ring-ink disabled:opacity-60 sm:text-[14px]';
 
 export function AddressManager({
   initialAddresses,
@@ -261,7 +261,7 @@ export function AddressManager({
                   placeholder="e.g. Call before arrival"
                   value={deliveryInstructions}
                   onChange={(e) => setDeliveryInstructions(e.target.value)}
-                  className="w-full rounded-xl bg-bone/65 px-3.5 py-2.5 text-[14px] text-ink ring-1 ring-ink/12 transition focus:bg-paper focus:outline-none focus:ring-2 focus:ring-ink"
+                  className="w-full rounded-xl bg-bone/65 px-3.5 py-2.5 text-[16px] text-ink ring-1 ring-ink/12 transition focus:bg-paper focus:outline-none focus:ring-2 focus:ring-ink sm:text-[14px]"
                 />
               </label>
 

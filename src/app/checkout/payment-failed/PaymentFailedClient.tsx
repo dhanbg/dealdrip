@@ -48,6 +48,9 @@ export function PaymentFailedClient({
     if (reason === 'missing_payload') {
       return 'Payment response data was not received from the payment gateway.';
     }
+    if (reason === 'missing_transaction_reference') {
+      return 'The payment gateway returned without a transaction reference (it may have timed out or been cancelled). Your bag is still saved so you can try another payment method.';
+    }
     if (reason.toLowerCase().includes('signature')) {
       return 'The payment response signature could not be verified securely.';
     }
@@ -327,7 +330,7 @@ export function PaymentFailedClient({
           )}
 
           <Link
-            href="/shop"
+            href="/#shop"
             className="button"
             style={{
               width: '100%',
