@@ -78,6 +78,18 @@
   }
 }
 
+/* Prevent iOS Safari / Chrome on iOS auto-zoom on focus for every input
+   (including checkout, delivery picker, auth modal, newsletter, and admin).
+   Unlayered so it overrides Tailwind utilities, legacy CSS, and inline styles
+   while preserving user pinch-to-zoom accessibility. */
+@media (max-width: 768px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Expanded, heavy Archivo for display type. */
 @utility font-display {
   font-family: var(--font-sans);

@@ -37,14 +37,12 @@ const jetbrainsMono = JetBrains_Mono({
 const spaceGrotesk = Space_Grotesk({
   variable: '--font-space',
   subsets: ['latin'],
-  weight: ['500', '700'],
   display: 'swap',
 });
 
 const manrope = Manrope({
   variable: '--font-manrope',
   subsets: ['latin'],
-  weight: ['400', '600'],
   display: 'swap',
 });
 
