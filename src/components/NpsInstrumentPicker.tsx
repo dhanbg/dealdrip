@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CreditCard, Landmark, Wallet } from 'lucide-react';
+import { Check, CreditCard, ExternalLink, Landmark, Wallet } from 'lucide-react';
 import {
   categorizeNpsInstruments,
   FALLBACK_NPS_INSTRUMENTS,
   getNpsInstrumentLabel,
+  NPS_HOME_SENTINEL,
   UNAVAILABLE_NPS_INSTRUMENT_CODES,
   type NPSInstrument,
   type NPSInstrumentCategory,
@@ -14,6 +15,7 @@ import {
 interface NpsInstrumentPickerProps {
   selectedCode?: string;
   onSelect: (code: string, label: string) => void;
+  isAdmin?: boolean;
 }
 
 function InstrumentLogo({
@@ -63,11 +65,13 @@ function InstrumentLogo({
 export function NpsInstrumentPicker({
   selectedCode,
   onSelect,
+  isAdmin = false,
 }: NpsInstrumentPickerProps) {
   const [instruments, setInstruments] = useState<NPSInstrument[]>(
     FALLBACK_NPS_INSTRUMENTS
   );
   const [category, setCategory] = useState<NPSInstrumentCategory>('CARDS');
+  const isNpsHomeSelected = isAdmin && selectedCode === NPS_HOME_SENTINEL;
 
   useEffect(() => {
     let active = true;
@@ -126,6 +130,7 @@ export function NpsInstrumentPicker({
 
   // Ensure a valid instrument code is always selected for the active category
   useEffect(() => {
+    if (isNpsHomeSelected) return;
     if (activeCategory === 'KHALTI' && khalti) {
       if (selectedCode !== khalti.InstrumentCode) {
         onSelect(khalti.InstrumentCode, 'Khalti');
@@ -147,7 +152,7 @@ export function NpsInstrumentPicker({
         onSelect(first.InstrumentCode, getNpsInstrumentLabel(first));
       }
     }
-  }, [activeCategory, khalti, cards, banks, other, selectedCode, onSelect]);
+  }, [activeCategory, khalti, cards, banks, other, selectedCode, onSelect, isNpsHomeSelected]);
 
   const handleCategoryChange = (next: NPSInstrumentCategory) => {
     setCategory(next);
@@ -170,6 +175,47 @@ export function NpsInstrumentPicker({
     <div className="mt-2 rounded-2xl bg-paper p-3 ring-1 ring-ink/10">
       <div className="label mb-2 text-ink/50">Choose payment mode</div>
 
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => onSelect(NPS_HOME_SENTINEL, 'NPS Payment Home')}
+          className={`mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
+            isNpsHomeSelected
+              ? 'bg-ink text-bone ring-2 ring-ink'
+              : 'bg-bone/70 text-ink ring-1 ring-ink/15 hover:ring-ink/40'
+          }`}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className={`grid size-7 shrink-0 place-items-center rounded-lg ${
+                isNpsHomeSelected ? 'bg-volt text-ink' : 'bg-ink text-volt'
+              }`}
+            >
+              <ExternalLink className="size-3.5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[12px] font-bold">
+                All methods (NPS Home)
+              </span>
+              <span
+                className={`block truncate text-[10.5px] ${
+                  isNpsHomeSelected ? 'text-bone/70' : 'text-ink/55'
+                }`}
+              >
+                Opens NPS OnePG main page with every option
+              </span>
+            </span>
+          </span>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
+              isNpsHomeSelected ? 'bg-volt text-ink' : 'bg-ink/10 text-ink/70'
+            }`}
+          >
+            Admin
+          </span>
+        </button>
+      )}
+
       {/* 4-mode category selector (matches Traditional Alley) */}
       <div
         className="grid gap-1.5"
@@ -178,7 +224,7 @@ export function NpsInstrumentPicker({
         }}
       >
         {tabs.map((tab) => {
-          const isSelected = activeCategory === tab.id;
+          const isSelected = !isNpsHomeSelected && activeCategory === tab.id;
           return (
             <button
               key={tab.id}
@@ -238,6 +284,12 @@ export function NpsInstrumentPicker({
       </div>
 
       {/* Category detail panel */}
+      {isNpsHomeSelected ? (
+        <div className="mt-2.5 rounded-xl bg-bone/55 px-3 py-2.5 text-[11.5px] leading-snug text-ink/75 ring-1 ring-ink/10">
+          Redirects to the main NPS OnePG gateway page without a pre-selected
+          instrument so you can test every available method (including Khalti).
+        </div>
+      ) : (
       <div className="mt-2.5 rounded-xl bg-bone/55 p-2.5 ring-1 ring-ink/10">
         {activeCategory === 'KHALTI' && khalti && (
           <div className="space-y-2">
@@ -381,6 +433,7 @@ export function NpsInstrumentPicker({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

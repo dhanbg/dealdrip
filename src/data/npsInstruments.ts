@@ -16,6 +16,12 @@ export type NPSInstrumentCategory = 'KHALTI' | 'BANKS' | 'CARDS' | 'OTHER';
  */
 export const UNAVAILABLE_NPS_INSTRUMENT_CODES = new Set<string>(['KHALTIG']);
 
+/**
+ * Sentinel sent by admins from checkout to omit InstrumentCode so NPS opens
+ * its main OnePG Gateway home page with all payment instruments.
+ */
+export const NPS_HOME_SENTINEL = 'ALL_NPS_HOME';
+
 export interface CategorizedNPSInstruments {
   khalti: NPSInstrument | null;
   cards: NPSInstrument | null;

@@ -493,6 +493,8 @@ function CheckoutStep() {
   const totalCount = cartItems.reduce((sum, it) => sum + it.quantity, 0);
 
   const { data: session } = authClient.useSession();
+  const isAdmin =
+    (session?.user as { role?: string } | undefined)?.role === 'admin';
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [redirectingLabel, setRedirectingLabel] = useState<string | null>(null);
@@ -1039,6 +1041,7 @@ function CheckoutStep() {
                       <NpsInstrumentPicker
                         selectedCode={selectedNpsInstrumentCode}
                         onSelect={handleSelectNpsInstrument}
+                        isAdmin={isAdmin}
                       />
                     )}
                   </div>

@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { initiatePaymentForOrder } from '@/lib/payments/service';
+import { NPS_HOME_SENTINEL } from '@/data/npsInstruments';
 import { sendCodOrderConfirmationEmail } from '@/lib/email';
 import { PaymentInitiationResult } from '@/lib/payments/types';
 import {
@@ -50,15 +51,35 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
 
     // Optional session detection for logged-in users
     let userId: string | undefined = undefined;
+    let isAdmin = false;
     try {
       const session = await auth.api.getSession({
         headers: await headers(),
       });
       if (session?.user?.id) {
         userId = session.user.id;
+        isAdmin = (session.user as { role?: string }).role === 'admin';
       }
     } catch {
       // Guest checkout proceeds safely without session
+    }
+
+    // Server-side enforcement: only admins can omit InstrumentCode to open the full NPS home page
+    let resolvedNpsInstrumentCode: string | undefined = undefined;
+    if (payload.paymentMethod === 'nps') {
+      const requestedCode = payload.npsInstrumentCode?.trim();
+      const wantsNpsHome = !requestedCode || requestedCode === NPS_HOME_SENTINEL;
+      if (wantsNpsHome) {
+        if (!isAdmin) {
+          return {
+            success: false,
+            error: 'Please select a payment instrument.',
+          };
+        }
+        resolvedNpsInstrumentCode = undefined;
+      } else {
+        resolvedNpsInstrumentCode = requestedCode;
+      }
     }
 
     // 1. Require valid Upaya delivery zone & compute authoritative server-side shipping quote
@@ -201,10 +222,7 @@ export async function submitOrderAction(payload: SubmitOrderPayload) {
         method: payload.paymentMethod,
         callbackBaseUrl,
         metaAttribution,
-        npsInstrumentCode:
-          payload.paymentMethod === 'nps'
-            ? payload.npsInstrumentCode?.trim() || undefined
-            : undefined,
+        npsInstrumentCode: resolvedNpsInstrumentCode,
       });
 
       if (!paymentInit.success) {

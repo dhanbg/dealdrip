@@ -13,6 +13,7 @@ import {
   LogOut,
   ShieldAlert,
   Truck,
+  CreditCard,
 } from 'lucide-react';
 import { SignOutButton } from '@/app/account/SignOutButton';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -184,6 +185,24 @@ export default async function AdminLayout({
             >
               <ShoppingBag size={18} />
               <span>Orders</span>
+            </Link>
+
+            <Link
+              href="/admin/payments"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '8px',
+                color: '#cbd5e1',
+                textDecoration: 'none',
+                fontSize: '0.9rem',
+                fontWeight: 500,
+              }}
+            >
+              <CreditCard size={18} />
+              <span>NPS Payment Home</span>
             </Link>
 
             <Link
