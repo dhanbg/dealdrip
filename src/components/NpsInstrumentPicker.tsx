@@ -197,13 +197,6 @@ export function NpsInstrumentPicker({
               <span className="block truncate text-[12px] font-bold">
                 All methods (NPS Home)
               </span>
-              <span
-                className={`block truncate text-[10.5px] ${
-                  isNpsHomeSelected ? 'text-bone/70' : 'text-ink/55'
-                }`}
-              >
-                Opens NPS OnePG main page with every option
-              </span>
             </span>
           </span>
           <span
@@ -284,12 +277,7 @@ export function NpsInstrumentPicker({
       </div>
 
       {/* Category detail panel */}
-      {isNpsHomeSelected ? (
-        <div className="mt-2.5 rounded-xl bg-bone/55 px-3 py-2.5 text-[11.5px] leading-snug text-ink/75 ring-1 ring-ink/10">
-          Redirects to the main NPS OnePG gateway page without a pre-selected
-          instrument so you can test every available method (including Khalti).
-        </div>
-      ) : (
+      {!isNpsHomeSelected && (
       <div className="mt-2.5 rounded-xl bg-bone/55 p-2.5 ring-1 ring-ink/10">
         {activeCategory === 'KHALTI' && khalti && (
           <div className="space-y-2">
@@ -300,26 +288,18 @@ export function NpsInstrumentPicker({
                 fallback="wallet"
                 className="size-10 p-1"
               />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[13px] font-bold text-ink">
-                  <span>Khalti Digital Wallet</span>
-                  {UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode) && (
-                    <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[10px] font-bold uppercase text-ember">
-                      Unavailable
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] leading-snug text-ink/60">
-                  Pay directly with your Khalti account or wallet MPIN.
-                </div>
+              <div className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-ink">
+                <span>Khalti Digital Wallet</span>
+                {UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode) && (
+                  <span className="rounded-full bg-ember/15 px-2 py-0.5 text-[10px] font-bold uppercase text-ember">
+                    Unavailable
+                  </span>
+                )}
               </div>
             </div>
             {UNAVAILABLE_NPS_INSTRUMENT_CODES.has(khalti.InstrumentCode) && (
               <p className="rounded-lg bg-amber-500/15 px-2.5 py-2 text-[11.5px] leading-snug text-amber-950 ring-1 ring-amber-600/30">
-                Khalti is currently timing out on the NPS gateway. Please pick{' '}
-                <strong>Cards</strong>, <strong>Banks</strong>,{' '}
-                <strong>Other (Hamro Pay)</strong>, <strong>eSewa</strong>, or{' '}
-                <strong>Cash on Delivery</strong>.
+                Temporarily unavailable on NPS gateway.
               </p>
             )}
           </div>
@@ -333,13 +313,8 @@ export function NpsInstrumentPicker({
               fallback="card"
               className="h-9 w-14 p-1"
             />
-            <div className="min-w-0">
-              <div className="text-[13px] font-bold text-ink">
-                Debit &amp; Credit Cards
-              </div>
-              <div className="text-[11px] leading-snug text-ink/60">
-                Visa, Mastercard, SCT &amp; UnionPay via secure gateway.
-              </div>
+            <div className="text-[13px] font-bold text-ink">
+              Debit &amp; Credit Cards
             </div>
           </div>
         )}

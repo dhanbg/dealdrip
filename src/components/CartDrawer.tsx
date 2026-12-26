@@ -994,7 +994,7 @@ function CheckoutStep() {
                 return (
                   <div key={m.id}>
                     <label
-                      className={`flex cursor-pointer items-start gap-3 rounded-2xl p-3 transition ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-2xl p-3 transition ${
                         active
                           ? 'bg-ink text-bone ring-2 ring-ink'
                           : 'bg-paper text-ink ring-1 ring-ink/10 hover:ring-ink/30'
@@ -1007,7 +1007,7 @@ function CheckoutStep() {
                         className="sr-only"
                       />
                       <span
-                        className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${
+                        className={`grid size-8 shrink-0 place-items-center rounded-full ${
                           active ? 'bg-volt text-ink' : 'bg-ink/10 text-ink'
                         }`}
                       >
@@ -1028,13 +1028,6 @@ function CheckoutStep() {
                             </span>
                           )}
                         </div>
-                        <p
-                          className={`mt-0.5 text-[12px] leading-snug ${
-                            active ? 'text-bone/70' : 'text-ink/60'
-                          }`}
-                        >
-                          {m.description}
-                        </p>
                       </div>
                     </label>
                     {m.id === 'nps' && active && (
